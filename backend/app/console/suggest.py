@@ -297,7 +297,7 @@ def _revision_suggestions(db: Session, ev: Evidence) -> list[dict]:
             caveats.append(", ".join(needs_person) + " needs a person to approve each offer, so it adds to the "
                            "Review Queue.")
         out.append({"key": f"rev-{camp.campaign_id}", "kind": "revision",
-                    "title": f"Recommended: {camp.campaign_id} {camp.name}",
+                    "title": f"Recommended update: {camp.campaign_id} {camp.name}",
                     "summary": f"A new version of {camp.campaign_id}: " + "; ".join(changes) + ".",
                     "accounts": len(audience), "based_on": camp.campaign_id, "treatments": treatments,
                     "fields": fields, "why": why, "caveats": caveats,
