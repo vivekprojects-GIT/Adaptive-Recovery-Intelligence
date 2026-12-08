@@ -213,6 +213,7 @@ def _new_suggestions(db: Session, ev: Evidence) -> list[dict]:
                             f"no live strategy reaches."),
             "target_cohorts": [cohort_id], "risk_bands": [],
             "min_balance": None, "max_balance": None, "min_dpd": None, "max_dpd": None,
+            "min_delinquencies": None, "max_delinquencies": None,
             "treatment_codes": [t["code"] for t in treatments],
             "cadence_days": 4 if "Lost Cause" in segments else 3, "max_touches": 2 if "Lost Cause" in segments else 3,
             "tone": "Supportive", "send_window_start": max(9, int(cfg(db, "contact_hour_start"))),
@@ -296,7 +297,7 @@ def _revision_suggestions(db: Session, ev: Evidence) -> list[dict]:
             caveats.append(", ".join(needs_person) + " needs a person to approve each offer, so it adds to the "
                            "Review Queue.")
         out.append({"key": f"rev-{camp.campaign_id}", "kind": "revision",
-                    "title": f"Rework {camp.campaign_id} {camp.name}",
+                    "title": f"Recommended: {camp.campaign_id} {camp.name}",
                     "summary": f"A new version of {camp.campaign_id}: " + "; ".join(changes) + ".",
                     "accounts": len(audience), "based_on": camp.campaign_id, "treatments": treatments,
                     "fields": fields, "why": why, "caveats": caveats,

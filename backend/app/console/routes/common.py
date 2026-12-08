@@ -21,13 +21,14 @@ UTC = timezone.utc
 
 
 MATERIAL = {"target_cohorts", "risk_bands", "min_dpd", "max_dpd", "min_balance",
-            "max_balance", "target_query", "treatment_codes", "control_pct", "escalate_to", "escalate_after_days"}
+            "max_balance", "min_delinquencies", "max_delinquencies", "target_query", "treatment_codes",
+            "control_pct", "escalate_to", "escalate_after_days"}
 
 
 # What a copy (clone or revision) carries over from its source.
 COPY_FIELDS = ("description", "target_cohorts", "risk_bands", "min_balance", "max_balance",
-               "min_dpd", "max_dpd", "target_query", "treatment_codes", "cadence_days", "max_touches", "tone",
-               "send_window_start", "send_window_end", "escalate_after_days", "escalate_to", "control_pct",
+               "min_dpd", "max_dpd", "min_delinquencies", "max_delinquencies", "target_query", "treatment_codes",
+               "cadence_days", "max_touches", "tone", "send_window_start", "send_window_end", "escalate_after_days", "escalate_to", "control_pct",
                "wave_size", "evaluation_days", "recovery_target")
 
 
@@ -64,8 +65,8 @@ def _strategy_out(db: Session, c: Campaign, stats: bool = True) -> dict:
     status = {m.code: m.status for m in db.query(TreatmentMeta)}
     out = {k: getattr(c, k) for k in (
         "campaign_id", "name", "description", "status", "version", "source", "steps_completed",
-        "min_balance", "max_balance", "min_dpd", "max_dpd", "cadence_days", "max_touches", "tone",
-        "send_window_start", "send_window_end", "escalate_after_days", "escalate_to", "control_pct",
+        "min_balance", "max_balance", "min_dpd", "max_dpd", "min_delinquencies", "max_delinquencies",
+        "cadence_days", "max_touches", "tone", "send_window_start", "send_window_end", "escalate_after_days", "escalate_to", "control_pct",
         "wave_size", "evaluation_days", "recovery_target", "created_at", "updated_at", "submitted_at",
         "approved_at", "launched_at", "waves_run", "owner_id", "created_by", "approved_by", "parent_id")}
     has_history = _has_decisions(db, c.campaign_id)

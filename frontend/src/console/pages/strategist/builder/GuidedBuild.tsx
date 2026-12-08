@@ -32,7 +32,7 @@ interface Defaults { control_pct: number; wave_size: number; evaluation_days: nu
 
 const BLANK: Form = {
   name: "", description: "", steps_completed: 0, target_cohorts: [], risk_bands: [],
-  min_balance: null, max_balance: null, min_dpd: null, max_dpd: null, target_query: null, treatment_codes: [], cadence_days: 3,
+  min_balance: null, max_balance: null, min_dpd: null, max_dpd: null, min_delinquencies: null, max_delinquencies: null, target_query: null, treatment_codes: [], cadence_days: 3,
   max_touches: 3, tone: "Supportive", send_window_start: 9, send_window_end: 19, escalate_after_days: 14,
   escalate_to: null, control_pct: 0.2, wave_size: 40, evaluation_days: 7, recovery_target: 0.45,
 };
@@ -107,7 +107,7 @@ export default function GuidedBuild({ id }: { id?: string }) {
       cohorts: form.target_cohorts.join(","), risk_bands: form.risk_bands.join(","),
       treatments: form.treatment_codes.join(","),
     });
-    (["min_balance", "max_balance", "min_dpd", "max_dpd"] as const).forEach((k) => form[k] !== null && p.set(k, String(form[k])));
+    (["min_balance", "max_balance", "min_dpd", "max_dpd", "min_delinquencies", "max_delinquencies"] as const).forEach((k) => form[k] !== null && p.set(k, String(form[k])));
     if (form.target_query) p.set("query", JSON.stringify(form.target_query));
     return p.toString();
   }, [form]);
@@ -159,6 +159,8 @@ export default function GuidedBuild({ id }: { id?: string }) {
     form.min_balance !== null || form.max_balance !== null
       ? `balance ${form.min_balance !== null ? money(form.min_balance) : "any"}–${form.max_balance !== null ? money(form.max_balance) : "any"}` : null,
     form.min_dpd !== null || form.max_dpd !== null ? `${form.min_dpd ?? 0}–${form.max_dpd ?? "any"} days past due` : null,
+    form.min_delinquencies !== null || form.max_delinquencies !== null
+      ? `${form.min_delinquencies ?? 0}–${form.max_delinquencies ?? "any"} delinquencies in 12 months` : null,
     form.risk_bands.length ? `${form.risk_bands.join(", ")} risk` : null,
     form.target_query ? `accounts matching "${form.target_query.question}"` : null,
   ].filter(Boolean).join(" · ");
@@ -251,12 +253,20 @@ export default function GuidedBuild({ id }: { id?: string }) {
                 ))}
               </div>
             </Field>
-            <Optional title="Narrow the audience (optional)" summary={limits || "All balances, days past due and risk bands"} open={!!limits}>
+            <Optional title="Narrow the audience (optional)" summary={limits || "All balances, days past due, delinquency histories and risk bands"} open={!!limits}>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Minimum balance ($)"><input id="min-balance" type="number" className={inputCls} value={form.min_balance ?? ""} onChange={(e) => set("min_balance", numOrNull(e.target.value))} placeholder="No floor" /></Field>
                 <Field label="Maximum balance ($)"><input id="max-balance" type="number" className={inputCls} value={form.max_balance ?? ""} onChange={(e) => set("max_balance", numOrNull(e.target.value))} placeholder="No ceiling" /></Field>
                 <Field label="Minimum days past due"><input id="min-dpd" type="number" className={inputCls} value={form.min_dpd ?? ""} onChange={(e) => set("min_dpd", numOrNull(e.target.value))} placeholder="Any" /></Field>
                 <Field label="Maximum days past due"><input id="max-dpd" type="number" className={inputCls} value={form.max_dpd ?? ""} onChange={(e) => set("max_dpd", numOrNull(e.target.value))} placeholder="Any" /></Field>
+                <Field label="Minimum times delinquent (12 months)" hint="Earlier delinquencies, from the account's history.">
+                  <input id="min-delinquencies" type="number" min={0} max={12} className={inputCls} value={form.min_delinquencies ?? ""}
+                    onChange={(e) => set("min_delinquencies", numOrNull(e.target.value))} placeholder="Any" />
+                </Field>
+                <Field label="Maximum times delinquent (12 months)" hint="0 keeps first-time delinquents only.">
+                  <input id="max-delinquencies" type="number" min={0} max={12} className={inputCls} value={form.max_delinquencies ?? ""}
+                    onChange={(e) => set("max_delinquencies", numOrNull(e.target.value))} placeholder="Any" />
+                </Field>
               </div>
               <Field label="Client risk bands" hint="From Meridian Valley Bank's risk model. Leave empty to accept every band.">
                 <div className="flex flex-wrap gap-2">

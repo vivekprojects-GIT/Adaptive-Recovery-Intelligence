@@ -26,7 +26,7 @@ POLICY_AREAS = [
     ("FDCPA Hours & Frequency", "Contact inside 8am-9pm local time"),
     ("Opt-Out / Suppression", "Opt-outs honoured across every system"),
     ("Disclosure Requirements", "Opt-out instructions in every SMS"),
-    ("AI Tone & Language Policy", "No threatening or pressuring language"),
+    ("Message Tone & Language Policy", "No threatening or pressuring language"),
     ("Data Privacy (PII)", "No full account numbers in messages"),
 ]
 
@@ -143,7 +143,7 @@ def scan(db: Session, until: datetime | None = None) -> int:
                 sent, n.campaign_id, n.customer_id, n.nudge_id)
         hit = next((b for b in BANNED if b in text), None)
         if hit:
-            add("AI Tone & Language Policy", "Prohibited pressure language", "High",
+            add("Message Tone & Language Policy", "Prohibited pressure language", "High",
                 f"{n.nudge_id} contains '{hit}'.", sent, n.campaign_id, n.customer_id, n.nudge_id)
         if PII.search(n.content or ""):
             add("Data Privacy (PII)", "Full account number in message", "Critical",
@@ -175,7 +175,7 @@ def area_scores(db: Session, since: datetime) -> list[dict]:
     denominators = {
         "CFPB Contact Rules": call_customers, "FDCPA Hours & Frequency": contacts,
         "Opt-Out / Suppression": optouts, "Disclosure Requirements": sms,
-        "AI Tone & Language Policy": msgs, "Data Privacy (PII)": msgs,
+        "Message Tone & Language Policy": msgs, "Data Privacy (PII)": msgs,
     }
     out = []
     for area, desc in POLICY_AREAS:

@@ -78,6 +78,10 @@ class Campaign(Base):
     # The accounts a plain-English question found, as {"question", "conditions"} (console/nlq.py).
     target_query: Mapped[str | None] = mapped_column(Text, nullable=True)
     max_dpd: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Delinquency history: times the account went delinquent in the last 12 months
+    # (Nova's prior_delinquencies_12m, held as Customer.missed_payments).
+    min_delinquencies: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    max_delinquencies: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # 3. Channels = treatment arms the bandit may choose among
     treatment_codes: Mapped[str] = mapped_column(Text, default="[]")
     # 4. Nudge configuration

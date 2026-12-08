@@ -1,6 +1,6 @@
-/** Strategy library: running strategies to clone as a starting point. */
+/** Strategy library: running strategies to edit, or to clone as a starting point. */
 import clsx from "clsx";
-import { Copy, Search } from "lucide-react";
+import { Copy, Pencil, Search } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -67,6 +67,10 @@ export default function Library() {
                 <span>{s.owner} · {num(st.decisions)} accounts</span>
                 <span className="flex gap-1">
                   <Button size="sm" variant="ghost" onClick={() => navigate(`/strategies/${s.campaign_id}`)}>View</Button>
+                  {can("edit_strategy") && (s.editable || s.revisable) && (
+                    <Button size="sm" variant="ghost" icon={<Pencil className="h-3 w-3" />}
+                      onClick={() => navigate(`/builder/${s.campaign_id}`)}>Edit</Button>
+                  )}
                   {can("create_strategy") && (
                     <Button size="sm" variant="secondary" icon={<Copy className="h-3 w-3" />} loading={busy === s.campaign_id}
                       onClick={() => run(s.campaign_id, () => api.post<Strategy>(`/strategies/${s.campaign_id}/clone`), (r) => `Cloned into ${r.campaign_id}.`)

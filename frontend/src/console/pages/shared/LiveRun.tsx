@@ -26,6 +26,7 @@ interface Attempt {
   decision_id: string; day: number;
   choice: { treatments: Weighed[]; chosen: { code: string; name: string; channel: string }; mode: "exploit" | "explore" | "named";
     reason: string; fit_reasons: string[]; chosen_share: number | null; set_aside: string | null };
+  approval: boolean;
   contacts: Contact[];
   outcome: { outcome_id: number; paid: boolean; amount: number; days_to_pay: number | null; window_days: number; reward: number | null; learned: boolean };
   arms_before: Arm[]; arms_after: Arm[];
@@ -341,6 +342,8 @@ function Weigh({ run, at }: { run: Run; at: Attempt }) {
 function Sent({ run, at }: { run: Run; at: Attempt }) {
   const m = at.contacts[0];
   const rows = [
+    ...(at.approval ? [{ label: "A person approves the offer",
+      detail: `${at.choice.chosen.name} changes what ${run.customer.first} owes, so a person approves each offer before it is sent. Approved for this run.` }] : []),
     { label: "Contact rules", detail: m.rules_check ?? "Passed" },
     { label: m.gateway, detail: `Sent ${dayDate(run.started, m.day)}, ${clock(m.sent_at)} · ref ${m.ref}` },
     { label: "Delivered", detail: `To ${run.customer.first}'s phone` },

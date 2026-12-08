@@ -209,7 +209,8 @@ def _in_journey(db: Session, customer_id: int) -> Decision | None:
 def _specificity(camp: Campaign) -> tuple:
     """Most specific audience first: fewer cohorts, more filters. Then the earliest launched. A strategy written for exactly this
     kind of account beats a broad one that also covers it."""
-    filters = sum(v is not None for v in (camp.min_dpd, camp.max_dpd, camp.min_balance, camp.max_balance))
+    filters = sum(v is not None for v in (camp.min_dpd, camp.max_dpd, camp.min_balance, camp.max_balance,
+                                          camp.min_delinquencies, camp.max_delinquencies))
     return (len(jl(camp.target_cohorts)) or 99,
             -(filters + len(jl(camp.risk_bands))), camp.launched_at or "", camp.campaign_id)
 
@@ -889,7 +890,8 @@ def strategies(db: Session) -> list[dict]:
             "audience": {"cohorts": [f"{x} {names.get(x, '')}".strip() for x in jl(camp.target_cohorts)],
                          "fit_groups": ["Likely responsive (sent by the Propensity Router)"],
                          "risk_bands": jl(camp.risk_bands) or "any",
-                         "days_past_due": [camp.min_dpd, camp.max_dpd], "balance": [camp.min_balance, camp.max_balance]},
+                         "days_past_due": [camp.min_dpd, camp.max_dpd], "balance": [camp.min_balance, camp.max_balance],
+                         "delinquencies_12m": [camp.min_delinquencies, camp.max_delinquencies]},
             "treatments": [{"code": t["code"], "name": t["name"], "channel": t["channel"]} for t in treatments if t],
             "control_share": camp.control_pct, "evaluation_days": camp.evaluation_days,
             "results": {"treated": s["treated"], "control": s["control"], "recovery_rate": s["recovery_rate"],

@@ -263,6 +263,7 @@ export default function StrategyDetail() {
                 { label: "Risk bands", value: data.risk_bands.join(", ") || "all" },
                 { label: "Days past due", value: `${data.min_dpd ?? "any"} – ${data.max_dpd ?? "any"}` },
                 { label: "Balance", value: `${data.min_balance !== null ? money(data.min_balance) : "any"} – ${data.max_balance !== null ? money(data.max_balance) : "any"}` },
+                { label: "Times delinquent (12 months)", value: `${data.min_delinquencies ?? "any"} – ${data.max_delinquencies ?? "any"}` },
                 { label: "Treatments", value: data.treatments.map((t) => t.name).join(", ") },
                 { label: "Cadence", value: `every ${data.cadence_days} days · max ${data.max_touches} touches · ${data.tone}` },
                 { label: "Send window", value: `${data.send_window_start}:00 – ${data.send_window_end}:00` },

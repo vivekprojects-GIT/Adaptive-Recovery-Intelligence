@@ -1,4 +1,4 @@
-import { BookOpen, FilePenLine, Lightbulb, Wrench } from "lucide-react";
+import { BookOpen, Lightbulb, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -6,9 +6,9 @@ import { Page, PageHeader, Tabs } from "../../ui/ui";
 import Suggested from "./builder/Suggested";
 import Library from "./builder/Library";
 import GuidedBuild from "./builder/GuidedBuild";
-import DraftFromBrief from "./builder/DraftFromBrief";
 
-type Tab = "suggested" | "library" | "guided" | "ai";
+// "Draft from a brief" (builder/DraftFromBrief.tsx) is hidden for now.
+type Tab = "suggested" | "guided" | "library";
 
 export default function StrategyBuilder() {
   const { id } = useParams();
@@ -17,19 +17,17 @@ export default function StrategyBuilder() {
   const navigate = useNavigate();
   return (
     <>
-      <PageHeader title="Strategy builder" subtitle={id ? `${id} · editing` : "Start from a suggestion, clone a strategy, or build one"}
+      <PageHeader title="Strategy builder" subtitle={id ? `${id} · editing` : "Start from a suggestion, build one, or edit or clone one from the library"}
         crumbs={[{ label: "Strategies", to: "/strategies" }, { label: "Builder" }]} />
       <div className="bg-surface px-6"><Tabs<Tab> active={tab} onChange={(t) => { setTab(t); if (t !== "guided" && id) navigate("/builder"); }} tabs={[
         { id: "suggested", label: "Suggested", icon: <Lightbulb className="h-3.5 w-3.5" /> },
-        { id: "library", label: "Strategy library", icon: <BookOpen className="h-3.5 w-3.5" /> },
         { id: "guided", label: "Guided build", icon: <Wrench className="h-3.5 w-3.5" /> },
-        { id: "ai", label: "Draft from a brief", icon: <FilePenLine className="h-3.5 w-3.5" /> },
+        { id: "library", label: "Strategy library", icon: <BookOpen className="h-3.5 w-3.5" /> },
       ]} /></div>
       <Page>
         {tab === "suggested" && <Suggested />}
-        {tab === "library" && <Library />}
         {tab === "guided" && <GuidedBuild id={id} />}
-        {tab === "ai" && <DraftFromBrief />}
+        {tab === "library" && <Library />}
       </Page>
     </>
   );

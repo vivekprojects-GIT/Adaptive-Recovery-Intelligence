@@ -120,6 +120,7 @@ export interface Strategy {
   source: string; steps_completed: number; target_cohorts: string[];
   risk_bands: string[]; min_balance: number | null; max_balance: number | null;
   min_dpd: number | null; max_dpd: number | null; treatment_codes: string[];
+  min_delinquencies: number | null; max_delinquencies: number | null;
   cadence_days: number; max_touches: number; tone: string; send_window_start: number;
   send_window_end: number; escalate_after_days: number; escalate_to: string | null;
   control_pct: number; wave_size: number; evaluation_days: number; recovery_target: number;

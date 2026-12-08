@@ -34,6 +34,8 @@ class StrategyIn(BaseModel):
     max_balance: float | None = None
     min_dpd: int | None = None
     max_dpd: int | None = None
+    min_delinquencies: int | None = Field(None, ge=0, le=12)   # times delinquent, last 12 months
+    max_delinquencies: int | None = Field(None, ge=0, le=12)
     target_query: dict | None = None   # {"question", "conditions"} from the Customers list
     treatment_codes: list[str] = []
     cadence_days: int = Field(3, ge=1, le=30)
@@ -100,12 +102,15 @@ def list_strategies(scope: str = "all", status: str | None = None,
 @router.get("/strategies/estimate")
 def estimate(cohorts: str = "", risk_bands: str = "",
              min_balance: float | None = None, max_balance: float | None = None,
-             min_dpd: int | None = None, max_dpd: int | None = None, treatments: str = "", query: str = "",
+             min_dpd: int | None = None, max_dpd: int | None = None,
+             min_delinquencies: int | None = None, max_delinquencies: int | None = None,
+             treatments: str = "", query: str = "",
              user: User = Depends(require("view_kpi_dashboard")), db: Session = Depends(get_db)):
     """Live count for the guided builder: how many customers this definition reaches."""
     tmp = Campaign(campaign_id="STR-TMP", target_cohorts=json.dumps([x for x in cohorts.split(",") if x]),
                    risk_bands=json.dumps([x for x in risk_bands.split(",") if x]),
                    min_balance=min_balance, max_balance=max_balance, min_dpd=min_dpd, max_dpd=max_dpd,
+                   min_delinquencies=min_delinquencies, max_delinquencies=max_delinquencies,
                    target_query=query or None,
                    treatment_codes=json.dumps([x for x in treatments.split(",") if x] or ["S1"]),
                    control_pct=0.2)
@@ -555,7 +560,7 @@ def ai_draft(body: DraftIn, user: User = Depends(require("create_strategy")), db
                  seed=int(cid.split("-")[1]) * 7 + 3,
                  **{k: (json.dumps(v) if isinstance(v, list) else v) for k, v in fields.items()})
     db.add(c)
-    audit(db, user.user_id, "CREATE", "strategy", cid, f"AI-drafted {cid} from a brief", {"brief": body.brief})
+    audit(db, user.user_id, "CREATE", "strategy", cid, f"Drafted {cid} from a brief", {"brief": body.brief})
     db.commit()
     out = _strategy_out(db, c, stats=False)
     out["rationale"] = why

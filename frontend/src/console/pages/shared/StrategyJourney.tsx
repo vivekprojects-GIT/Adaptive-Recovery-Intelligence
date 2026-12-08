@@ -45,7 +45,7 @@ const STEP: Record<Step, { title: string; short: string[]; icon: LucideIcon; lea
     lead: "The account arrives in recovery" },
   segment: { title: "Customer / business segmentation", short: ["Customer / business", "segmentation"], icon: Users,
     lead: "CARE places the account in a segment" },
-  decide: { title: "AI strategy decision", short: ["AI strategy", "decision"], icon: Scale,
+  decide: { title: "Strategy decision", short: ["Strategy", "decision"], icon: Scale,
     lead: "CARE chooses the treatment, inside the bank's rules" },
   execute: { title: "Customer contact / execution", short: ["Customer contact /", "execution"], icon: Send,
     lead: "The treatment goes out through the bank's channels" },
@@ -71,7 +71,7 @@ type Sys = "host" | "recovery" | "ai" | "exec" | "learn";
 const SYSTEMS: { id: Sys; name: string; what: string; icon: LucideIcon }[] = [
   { id: "host", name: "Host system", what: "Bank core and Nova", icon: Landmark },
   { id: "recovery", name: "Recovery engine", what: "Files, segments, rules", icon: Boxes },
-  { id: "ai", name: "AI engine", what: "Chooses the treatment", icon: Cpu },
+  { id: "ai", name: "Decision engine", what: "Chooses the treatment", icon: Cpu },
   { id: "exec", name: "Execution system", what: "Channels and people", icon: Send },
   { id: "learn", name: "Learning engine", what: "Learns from outcomes", icon: TrendingUp },
 ];
@@ -291,7 +291,7 @@ function Journey({ data, account, onAccount, title, tabs }: {
                 <span className="hidden text-2xs text-fg-3 md:inline">Arrow keys move between steps</span>
                 <Button size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={back} disabled={step === "start"}>Back</Button>
                 {canLoop
-                  ? <Button size="sm" variant="primary" onClick={next}>Back to AI strategy decision <RotateCcw className="h-4 w-4" /></Button>
+                  ? <Button size="sm" variant="primary" onClick={next}>Back to the strategy decision <RotateCcw className="h-4 w-4" /></Button>
                   : step !== "next" && <Button size="sm" variant="primary" onClick={next} disabled={!canNext}
                       title={step === "response" && !current?.outcome ? "Choose how the customer responds first" : undefined}>
                       Next step <ArrowRight className="h-4 w-4" /></Button>}
@@ -449,7 +449,7 @@ function Journey({ data, account, onAccount, title, tabs }: {
                   </div>
                   <Callout icon={Route}>{result.status === "Paid in Full"
                     ? "The account is closed for recovery and nobody contacts the customer again."
-                    : "CARE keeps the arrangement on track with a reminder before each payment is due. A missed payment brings the account back to the AI strategy decision."}</Callout>
+                    : "CARE keeps the arrangement on track with a reminder before each payment is due. A missed payment brings the account back to the strategy decision."}</Callout>
                   <div><Button icon={<RotateCcw className="h-4 w-4" />} onClick={restart}>Run the journey again</Button></div>
                 </> : <>
                   <Lead>{current.code === CONTROL
@@ -462,7 +462,7 @@ function Journey({ data, account, onAccount, title, tabs }: {
                       <p className="text-[17px] font-semibold text-fg">{byCode[decision.chosen].name}</p>
                       <p className="text-sm text-fg-2">{byCode[decision.chosen].channel} · {byCode[decision.chosen].timing}</p>
                     </div>
-                    <Button variant="primary" onClick={next}>Back to AI strategy decision <RotateCcw className="h-4 w-4" /></Button>
+                    <Button variant="primary" onClick={next}>Back to the strategy decision <RotateCcw className="h-4 w-4" /></Button>
                   </div>
                 </>)}
               </div>
@@ -968,7 +968,7 @@ function Intro({ onStart }: { onStart: () => void }) {
       </div>
       <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
         {[[Users, "Business journey", "Segmentation, the offer, the customer's answer"],
-          [Cpu, "Technical journey", "Host system, recovery, AI, execution and learning engines"],
+          [Cpu, "Technical journey", "Host system, and the recovery, decision, execution and learning engines"],
           [TrendingUp, "Learning loop", "Every outcome changes the next best strategy"]].map(([Icon, t, s], i) => {
           const I = Icon as LucideIcon;
           return (

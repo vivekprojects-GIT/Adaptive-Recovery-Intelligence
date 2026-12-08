@@ -153,7 +153,9 @@ def ensure_console(db: Session) -> None:
                      ("customers", "account_number", "VARCHAR(64)"),
                      ("customers", "delinquent_amount", "FLOAT"),
                      ("recovery_accounts", "account_number", "VARCHAR(64)"),
-                     ("strategies", "target_query", "TEXT")]
+                     ("strategies", "target_query", "TEXT"),
+                     ("strategies", "min_delinquencies", "INTEGER"),
+                     ("strategies", "max_delinquencies", "INTEGER")]
     try:
         for table, column, ddl in added_columns:
             cols = {r[1] for r in db.execute(text(f"PRAGMA table_info({table})"))}

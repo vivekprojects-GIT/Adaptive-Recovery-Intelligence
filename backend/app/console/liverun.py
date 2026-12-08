@@ -12,6 +12,10 @@ Two scenarios, as the business asked to see them:
 A scenario picks a customer whose run turns out that way: candidates are tried
 in the strategy's own order and any run that does not match is rolled back
 before anything is committed.
+
+An offer that needs a person's approval (a payment plan, a deferral) is
+approved within the run, and the run shows that step; otherwise the run
+could never show those treatments at all.
 """
 from __future__ import annotations
 
@@ -134,7 +138,7 @@ def _attempt(db: Session, camp: Campaign, c, at: datetime, rng, seq: Seq, *, set
         if not state:
             return None
     dec = decide_one(db, camp, c, decision_id=seq.decision(), wave=camp.waves_run + 1, decided_at=at, rng=rng,
-                     arms_state=state, human_review=human_review_codes(db), auto_approve=False, origin=origin)
+                     arms_state=state, human_review=human_review_codes(db), auto_approve=True, origin=origin)
     if dec.group != "Treatment" or not dec.treatment_code or dec.review_status == "pending":
         return None
     if set_aside is None and not want_paid and not engine.next_try_state(
@@ -155,7 +159,7 @@ def _attempt(db: Session, camp: Campaign, c, at: datetime, rng, seq: Seq, *, set
         return None
     named = camp.escalate_to if origin == "next_try" else None
     return {"decision_id": dec.decision_id, "day": 0, "choice": _choice(db, dec, c, arms_before, set_aside, named),
-            "contacts": contacts,
+            "approval": dec.review_policy == "human_review", "contacts": contacts,
             "outcome": {"outcome_id": out.outcome_id, "paid": out.paid, "amount": round(out.amount, 2),
                         "days_to_pay": out.days_to_pay, "window_days": out.window_days, "reward": out.reward,
                         "learned": out.learned},

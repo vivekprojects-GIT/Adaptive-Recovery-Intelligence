@@ -143,6 +143,10 @@ def target_customers(db: Session, camp: Campaign) -> list[models.Customer]:
         q = q.filter(models.Customer.balance >= camp.min_balance)
     if camp.max_balance is not None:
         q = q.filter(models.Customer.balance <= camp.max_balance)
+    if camp.min_delinquencies is not None:
+        q = q.filter(models.Customer.missed_payments >= camp.min_delinquencies)
+    if camp.max_delinquencies is not None:
+        q = q.filter(models.Customer.missed_payments <= camp.max_delinquencies)
     if camp.target_query:
         q = nlq.apply(q, jl(camp.target_query, {}).get("conditions", []))
     return q.order_by(models.Customer.customer_id).all()
@@ -540,6 +544,10 @@ def in_audience(camp: Campaign, c) -> tuple[bool, str]:
         return False, f"needs a balance of at least ${camp.min_balance:,.0f}"
     if camp.max_balance is not None and c.balance > camp.max_balance:
         return False, f"takes balances up to ${camp.max_balance:,.0f}"
+    if camp.min_delinquencies is not None and c.missed_payments < camp.min_delinquencies:
+        return False, f"needs at least {camp.min_delinquencies} delinquencies in 12 months"
+    if camp.max_delinquencies is not None and c.missed_payments > camp.max_delinquencies:
+        return False, f"takes up to {camp.max_delinquencies} delinquencies in 12 months"
     if getattr(c, "route", None) != "strategy":
         return False, (f"the Propensity Router sends {GROUP_LABEL.get(c.segment, c.segment)} customers to "
                        f"{ROUTE_LABEL.get(getattr(c, 'route', None) or 'bau', 'business as usual').lower()}")
