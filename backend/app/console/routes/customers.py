@@ -49,7 +49,7 @@ def ask(body: AskIn, user: User = Depends(require("view_customer_list")), db: Se
 
 @router.get("/customers")
 def customers(view: str = "all", q: str = "", cohort: str = "", product: str = "", where: str = "", page: int = 1,
-              page_size: int = 25, user: User = Depends(require("view_customer_list")), db: Session = Depends(get_db)):
+              page_size: int = 25, risk: str = "", segment: str = "", strategy: str = "", user: User = Depends(require("view_customer_list")), db: Session = Depends(get_db)):
     """Accounts in collections, filtered by view, search, delinquency bucket, card business,
     and the conditions a plain-English question was read into (`where`, see /customers/ask)."""
     if product and product not in PRODUCTS:
@@ -62,6 +62,10 @@ def customers(view: str = "all", q: str = "", cohort: str = "", product: str = "
             raise HTTPException(400, f"Could not apply the question's conditions: {e}")
     if cohort:
         query = query.filter(models.Customer.cohort_id == cohort)
+    if risk:
+        query = query.filter(models.Customer.client_risk_band == risk)
+    if segment:
+        query = query.filter(models.Customer.segment == segment)
     if q.strip():
         query = query.filter(customer_match(q))
     # Counts per card business for the filter, before the card filter itself is applied.
@@ -87,6 +91,10 @@ def customers(view: str = "all", q: str = "", cohort: str = "", product: str = "
                      "campaign_id": s["campaign_id"] if s else None,
                      "treatment": t[s["treatment_code"]].name if s and s["treatment_code"] else None,
                      "last_contact": s["last_contact"] if s else None})
+    # Strategies present before the strategy filter, for its picker.
+    in_strategies = sorted({(r["campaign_id"], r["strategy"]) for r in rows if r["campaign_id"]})
+    if strategy:
+        rows = [r for r in rows if r["campaign_id"] == strategy]
     filters = {
         "high_risk": lambda r: r["risk_band"] in ("High", "Very high"),
         "unresponsive": lambda r: r["status"] in ("Unresponsive", "Escalated"),
@@ -103,6 +111,7 @@ def customers(view: str = "all", q: str = "", cohort: str = "", product: str = "
     start = (page - 1) * page_size
     return {"total": total, "page": page, "page_size": page_size, "counts": counts,
             "products": [{"product": p, "accounts": by_product.get(p, 0)} for p in PRODUCTS],
+            "strategies": [{"campaign_id": cid, "name": name} for cid, name in in_strategies],
             "rows": rows[start:start + page_size]}
 
 

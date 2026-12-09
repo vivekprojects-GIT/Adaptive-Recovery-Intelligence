@@ -21,6 +21,7 @@ export function Notifications() {
     { label: "New insights from your executive", count: me.user.role === "strategist" ? b.new_insights : 0, to: "/overview" },
     { label: "Decisions waiting for review", count: b.pending_review, to: "/review", perm: "override_decisions" },
     { label: "Strategies waiting for approval", count: b.awaiting_approval, to: "/approvals", perm: "approve_strategy" },
+    { label: "Treatments waiting for approval", count: b.treatments_in_review ?? 0, to: "/approvals?tab=treatments", perm: "approve_treatments" },
     { label: "Agency placements waiting for approval", count: b.pending_placements, to: "/agencies", perm: "approve_placements" },
     { label: "Open high and critical violations", count: b.open_violations, to: "/compliance", perm: "view_compliance" },
   ].filter((i) => i.count > 0 && (!i.perm || can(i.perm)));
@@ -38,18 +39,18 @@ export function Notifications() {
           <ul className="max-h-96 overflow-y-auto">
             {items.map((i) => (
               <li key={i.label}>
-                <Link to={i.to} onClick={() => setOpen(false)} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px] hover:bg-surface-hover">
+                <Link to={i.to} onClick={() => setOpen(false)} className="flex items-center justify-between gap-3 px-4 py-2 text-[13px] hover:bg-surface-hover">
                   <span>{i.label}</span><span className="num text-xs text-fg-3">{i.count}</span>
                 </Link>
               </li>
             ))}
             {alerts.slice(0, 5).map((a, n) => (
-              <li key={n} className="border-t border-line px-4 py-2.5">
-                <p className="text-[13px] font-medium">{a.name}</p>
-                <p className="text-xs text-fg-3">{a.message}</p>
+              <li key={n} title={`${a.name}: ${a.message}`} className="flex items-baseline gap-2 border-t border-line px-4 py-2 text-[13px]">
+                <span className="shrink-0 font-medium">{a.name}</span>
+                <span className="min-w-0 truncate text-xs text-fg-3">{a.message}</span>
               </li>
             ))}
-            {!items.length && !alerts.length && <li className="px-4 py-8 text-center text-[13px] text-fg-3">You're all caught up.</li>}
+            {!items.length && !alerts.length && <li className="px-4 py-6 text-center text-[13px] text-fg-3">Nothing needs attention.</li>}
           </ul>
         </div>
       )}

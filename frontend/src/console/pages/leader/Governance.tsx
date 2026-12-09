@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 
 import { dateTime, num, pct } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
-import { Banner, Card, ErrorState, KV, Page, PageHeader, Progress, Spinner, Table, Td, Th, Tr } from "../../ui/ui";
+import { Card, ErrorState, KV, Page, PageHeader, Spinner, Table, Td, Th, Tr } from "../../ui/ui";
 
 interface Data {
   encryption: { algorithm: string; key_source: string; key_id: string; in_transit: string; production_note: string | null;
@@ -49,31 +49,31 @@ export default function Governance() {
 
   return (
     <>
-      <PageHeader title="Security and governance"
-        subtitle="How customer data is protected, what CARE decides on, where a person decides, and how every decision can be traced" />
+      <PageHeader title="Security and governance" />
       <Page>
         <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-          <Card title="Encryption" subtitle="Inbound customer data is encrypted before it is stored">
+          <Card title="Encryption">
             <Facts items={[
               { label: "At rest", value: `${enc.algorithm}, key ${enc.key_id}` },
               { label: "Key held in", value: cap(enc.key_source) },
               { label: "In transit", value: enc.in_transit },
             ]} />
-            <div className="mt-4 space-y-3">
-              {enc.fields.map((f) => (
-                <div key={f.table}>
-                  <div className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="text-fg">{f.holds}</span>
-                    <span className="num shrink-0 text-fg-2">{num(f.encrypted)} of {num(f.rows)} encrypted</span>
-                  </div>
-                  <Progress value={f.rows ? (f.encrypted / f.rows) * 100 : 100} className="mt-1" />
-                </div>
-              ))}
+            <div className="-mx-4 mt-4 border-t border-line">
+              <Table>
+                <thead><tr><Th>Data</Th><Th align="right">Encrypted</Th><Th align="right">Rows</Th><Th align="right">Share</Th></tr></thead>
+                <tbody>{enc.fields.map((f) => (
+                  <Tr key={f.table}>
+                    <Td className="text-xs">{f.holds}</Td>
+                    <Td align="right">{num(f.encrypted)}</Td>
+                    <Td align="right">{num(f.rows)}</Td>
+                    <Td align="right">{pct(f.rows ? f.encrypted / f.rows : 1, 0)}</Td>
+                  </Tr>))}</tbody>
+              </Table>
             </div>
             {enc.production_note && <p className="mt-3 text-2xs leading-4 text-fg-3">{enc.production_note}</p>}
           </Card>
 
-          <Card title="Tokenisation" subtitle="Traces and logs never carry a customer's name or ID">
+          <Card title="Tokenisation">
             <Facts items={[
               { label: "Method", value: tok.method },
               { label: "Example", value: <span className="font-mono text-xs">{tok.example.identifier} → {tok.example.token}</span> },
@@ -143,20 +143,19 @@ export default function Governance() {
         </Card>
 
         <div className="grid gap-4 xl:grid-cols-2 [&>*]:min-w-0">
-          <Card title="Traceable decisions" subtitle={`Every one of ${num(tr.decisions)} decisions can be replayed: the data it saw, each rule it passed or failed, and why`}>
-            <ul className="space-y-3.5">
-              {tr.checks.map((c) => (
-                <li key={c.label}>
-                  <div className="flex items-baseline justify-between gap-3 text-xs">
-                    <span className="font-medium text-fg">{c.label}</span>
-                    <span className="num shrink-0 text-fg-2">{num(c.count)} · {pct(c.share, 0)}</span>
-                  </div>
-                  <Progress value={(c.share ?? 0) * 100} className="mt-1" />
-                  <p className="mt-0.5 text-2xs text-fg-3">{c.detail}</p>
-                </li>
-              ))}
-            </ul>
-            {tr.legacy > 0 && <div className="mt-3"><Banner tone="neutral">{num(tr.legacy)} older decisions predate full recording; only their summary was kept.</Banner></div>}
+          <Card title="Traceable decisions" subtitle={`${num(tr.decisions)} decisions, each replayable`} flush>
+            <div>
+              <Table>
+                <thead><tr><Th>Recorded</Th><Th align="right">Decisions</Th><Th align="right">Share</Th></tr></thead>
+                <tbody>{tr.checks.map((c) => (
+                  <Tr key={c.label}>
+                    <Td className="text-xs"><span className="font-medium text-fg">{c.label}</span><span className="block text-2xs text-fg-3">{c.detail}</span></Td>
+                    <Td align="right">{num(c.count)}</Td>
+                    <Td align="right">{pct(c.share, 0)}</Td>
+                  </Tr>))}</tbody>
+              </Table>
+            </div>
+            {tr.legacy > 0 && <p className="px-4 py-2.5 text-xs text-fg-2">{num(tr.legacy)} older decisions predate full recording, so only their summary was kept.</p>}
           </Card>
 
           <Card title="Audit log" subtitle={audit.retention}

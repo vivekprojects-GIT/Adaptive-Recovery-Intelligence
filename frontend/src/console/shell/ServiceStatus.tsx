@@ -20,12 +20,6 @@ export function ServiceStatus({ onNavigate }: { onNavigate: () => void }) {
   }, []);
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between">
-        <p className="font-medium text-fg">Service status</p>
-        {can("view_system_health") && (
-          <Link to="/admin/health" onClick={onNavigate} className="text-xs font-medium text-azure hover:underline">System health</Link>
-        )}
-      </div>
       <ul className="divide-y divide-line rounded-md border border-line">
         {status ? status.components.map((c) => (
           <li key={c.name} className="flex items-start justify-between gap-3 px-3 py-2">
@@ -37,6 +31,9 @@ export function ServiceStatus({ onNavigate }: { onNavigate: () => void }) {
           </li>
         )) : <li className="px-3 py-4 text-center text-xs text-fg-3">Checking status</li>}
       </ul>
+      {can("view_system_health") && (
+        <Link to="/admin/health" onClick={onNavigate} className="mt-2 inline-block text-xs font-medium text-primary-500 hover:underline">Open system health</Link>
+      )}
     </div>
   );
 }

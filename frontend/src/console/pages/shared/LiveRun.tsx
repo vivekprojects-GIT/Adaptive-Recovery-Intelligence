@@ -113,7 +113,7 @@ export default function LiveRun() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const header = <PageHeader title="Live run" subtitle="Follow one customer through the engine: pick, send, reply, learn." />;
+  const header = <PageHeader title="Live run" />;
   if (loading && !options) return <>{header}<Page><Spinner /></Page></>;
   if (error || !options) return <>{header}<Page><ErrorState message={error ?? "Not available"} onRetry={reload} /></Page></>;
 
@@ -122,10 +122,10 @@ export default function LiveRun() {
     <>
       {header}
       <Page>
-        <section className="rounded-xl border border-line bg-surface shadow-card">
+        <section className="rounded-lg border border-line bg-surface">
           <div className="flex flex-wrap items-end gap-3 px-5 py-4">
             <label className="block min-w-[240px] flex-1">
-              <span className="label">Campaign</span>
+              <span className="label">Strategy</span>
               <Select className="mt-1" value={strategy} onChange={(v) => { setStrategy(v); setTrace(null); }}
                 options={usable.map((o) => ({ value: o.id, label: `${o.name} (${o.id})` }))} />
             </label>
@@ -139,7 +139,7 @@ export default function LiveRun() {
           </div>
           {picked && (
             <p className="border-t border-line px-5 py-2.5 text-[13px] text-fg-2">
-              <span className="num font-semibold text-fg">{num(picked.audience)}</span> customers in this campaign ·{" "}
+              <span className="num font-semibold text-fg">{num(picked.audience)}</span> customers in this strategy ·{" "}
               <span className="num font-semibold text-fg">{num(picked.waiting)}</span> waiting for a first contact · treatments:{" "}
               {picked.treatments.map((t) => t.name).join(", ")}
               {!runner && <span className="text-fg-3"> · A Strategy Analyst starts a run.</span>}
@@ -160,12 +160,12 @@ export default function LiveRun() {
           )} />
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section className="min-h-[420px] rounded-xl border border-line bg-surface shadow-card">
+          <section className="min-h-[420px] rounded-lg border border-line bg-surface">
             {trace && cur ? <EnginePanel key={frame} run={trace} a={cur.a} stage={cur.stage} />
               : <div className="flex h-full min-h-[420px] flex-col items-center justify-center gap-2 px-6 text-center">
                   <p className="text-sm font-medium text-fg">Nothing has run yet</p>
-                  <p className="max-w-md text-[13px] leading-5 text-fg-3">Pick a campaign and a scenario, then start. The run uses the live engine: its decision,
-                    message and outcome are recorded, and show up in the customer's journey, the decision audit and the strategy's results.</p>
+                  <p className="max-w-md text-[13px] leading-5 text-fg-3">The run uses the live engine. Its decision, message and outcome are recorded
+                    in the customer's journey, the decision audit and the strategy's results.</p>
                 </div>}
           </section>
           <PhonePanel run={trace} a={cur?.a ?? 0} stage={cur?.stage ?? null} />
@@ -186,12 +186,12 @@ function Stepper({ trace, cur, frames, frame, onPick, controls }: {
   const at = cur ? STAGES.indexOf(cur.stage) : -1;
   const tries = trace?.attempts.length ?? 0;
   return (
-    <section className="rounded-xl border border-line bg-surface shadow-card">
+    <section className="rounded-lg border border-line bg-surface">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
         <div>
           <h2 className="text-sm font-semibold text-fg">
             {!trace ? "The loop" : tries > 1 ? (cur?.a === 0 ? "First try" : "Second try") : "One try"}</h2>
-          <p className="text-xs text-fg-3">{trace ? `Step ${frame + 1} of ${frames.length} · arrow keys move between steps` : "Every customer goes round it; every outcome teaches the engine"}</p>
+          <p className="text-xs text-fg-3">{trace ? `Step ${frame + 1} of ${frames.length} · arrow keys to move` : "Every outcome updates the engine"}</p>
         </div>
         {controls}
       </header>
@@ -222,7 +222,6 @@ function Stepper({ trace, cur, frames, frame, onPick, controls }: {
 
 function EnginePanel({ run, a, stage }: { run: Run; a: number; stage: Stage }) {
   const at = run.attempts[a];
-  const Icon = STAGE[stage].icon;
   const title = {
     pick: `${run.customer.name} is next`,
     weigh: a > 0 ? "What to try next" : "Which treatment?",
@@ -233,11 +232,10 @@ function EnginePanel({ run, a, stage }: { run: Run; a: number; stage: Stage }) {
   }[stage];
   return (
     <div className="lr-in">
-      <header className="flex items-center gap-3 border-b border-line px-5 py-3.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-white"><Icon className="h-[18px] w-[18px]" /></span>
+      <header className="flex items-center gap-3 border-b border-line px-5 py-3">
         <div className="min-w-0">
           <p className="text-2xs font-medium text-fg-3">{STAGE[stage].label}{run.attempts.length > 1 ? ` · ${a === 0 ? "first" : "second"} try` : ""}</p>
-          <h3 className="text-[17px] font-semibold leading-6 text-fg">{title}</h3>
+          <h3 className="text-[15px] font-semibold leading-6 text-fg">{title}</h3>
         </div>
       </header>
       <div className="p-5">
@@ -395,7 +393,7 @@ function Outcome({ run, at }: { run: Run; at: Attempt }) {
   return (
     <div className="space-y-4">
       <div className={clsx("rounded-lg border px-4 py-3", o.paid ? "border-good/25 bg-good-bg" : "border-line bg-surface-sunken")}>
-        <p className={clsx("text-[22px] font-semibold", o.paid ? "text-good" : "text-fg")}>{o.paid ? `Paid ${money(o.amount)}` : "No payment"}</p>
+        <p className={clsx("text-lg font-semibold", o.paid ? "text-good" : "text-fg")}>{o.paid ? `Paid ${money(o.amount)}` : "No payment"}</p>
         <p className="text-xs text-fg-2">{o.paid ? `On day ${o.days_to_pay}, inside the ${o.window_days}-day window` : `Nothing paid inside the ${o.window_days}-day window`}</p>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -594,7 +592,7 @@ function Record({ run, a, stage }: { run: Run; a: number; stage: Stage }) {
   const rank = new Map(byRecord(arms).map((x, i) => [x.code, i]));
   const max = Math.min(1, Math.ceil((Math.max(...at.arms_after.map((x) => x.mean), ...at.arms_before.map((x) => x.mean)) + 0.05) * 10) / 10);
   return (
-    <section className="rounded-xl border border-line bg-surface shadow-card">
+    <section className="rounded-lg border border-line bg-surface">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line px-5 py-3">
         <h2 className="text-sm font-semibold text-fg">What {run.strategy.name} has learned</h2>
         <p className="text-xs text-fg-3">{learned ? "With this outcome counted" : "Before this outcome"} · best record first</p>
@@ -611,10 +609,6 @@ function Record({ run, a, stage }: { run: Run; a: number; stage: Stage }) {
           ))}
         </div>
       </div>
-      {learned && (
-        <p className="border-t border-line px-5 py-2.5 text-2xs text-fg-3">
-          Chance best adds up to 100% across the treatments, so when one gains, the others give some up.</p>
-      )}
     </section>
   );
 }

@@ -1,14 +1,13 @@
-import { BookOpen, Lightbulb, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import { Page, PageHeader, Tabs } from "../../ui/ui";
 import Suggested from "./builder/Suggested";
-import Library from "./builder/Library";
 import GuidedBuild from "./builder/GuidedBuild";
 
-// "Draft from a brief" (builder/DraftFromBrief.tsx) is hidden for now.
-type Tab = "suggested" | "guided" | "library";
+// "Draft from a brief" (builder/DraftFromBrief.tsx) is hidden for now. Existing strategies are
+// edited and cloned from the Strategies list.
+type Tab = "suggested" | "guided";
 
 export default function StrategyBuilder() {
   const { id } = useParams();
@@ -17,17 +16,15 @@ export default function StrategyBuilder() {
   const navigate = useNavigate();
   return (
     <>
-      <PageHeader title="Strategy builder" subtitle={id ? `${id} · editing` : "Start from a suggestion, build one, or edit or clone one from the library"}
+      <PageHeader title="Strategy builder" subtitle={id ? `Editing ${id}` : undefined}
         crumbs={[{ label: "Strategies", to: "/strategies" }, { label: "Builder" }]} />
       <div className="bg-surface px-6"><Tabs<Tab> active={tab} onChange={(t) => { setTab(t); if (t !== "guided" && id) navigate("/builder"); }} tabs={[
-        { id: "suggested", label: "Suggested", icon: <Lightbulb className="h-3.5 w-3.5" /> },
-        { id: "guided", label: "Guided build", icon: <Wrench className="h-3.5 w-3.5" /> },
-        { id: "library", label: "Strategy library", icon: <BookOpen className="h-3.5 w-3.5" /> },
+        { id: "suggested", label: "Suggested" },
+        { id: "guided", label: "Custom strategy" },
       ]} /></div>
       <Page>
         {tab === "suggested" && <Suggested />}
         {tab === "guided" && <GuidedBuild id={id} />}
-        {tab === "library" && <Library />}
       </Page>
     </>
   );

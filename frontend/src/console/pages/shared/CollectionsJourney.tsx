@@ -6,7 +6,7 @@
 import clsx from "clsx";
 import { animate, createScope, stagger, type Scope } from "animejs";
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, Ban, Boxes, CircleDollarSign, Cpu, Database, Gauge, HeartHandshake, Landmark,
+  AlertTriangle, ArrowLeft, ArrowRight, Ban, Boxes, CircleDollarSign, Database, Gauge, HeartHandshake, Landmark,
   Layers, MessageSquareText, Repeat, Route as RouteIcon, Scale, Send, ShieldCheck, Target, TrendingUp, Users, Waypoints,
   type LucideIcon,
 } from "lucide-react";
@@ -44,7 +44,7 @@ const STEP: Record<Step, { title: string; short: string; icon: LucideIcon; lead:
   today: { title: "The collections journey today", short: "Journey today", icon: RouteIcon, lead: "What happens to an account that falls behind" },
   flow: { title: "How information flows through CARE", short: "Information flow", icon: Waypoints, lead: "What moves between the bank's systems and CARE" },
   target: { title: "Identify the target base", short: "Target base", icon: Target, lead: "Who should be contacted at all, and who should not" },
-  campaign: { title: "Run the campaign", short: "Run the campaign", icon: Send, lead: "How a strategy works on the accounts it is given" },
+  campaign: { title: "Run the strategy", short: "Run the strategy", icon: Send, lead: "How a strategy works on the accounts it is given" },
   intervene: { title: "Where CARE intervenes", short: "Where CARE acts", icon: Layers, lead: "The points in the bank's process where CARE steps in" },
   better: { title: "Better collections", short: "Better collections", icon: TrendingUp, lead: "What changes, and how we know" },
 };
@@ -91,7 +91,7 @@ function CollectionsStory({ tabs }: { tabs: ReactNode }) {
 
   const header = (
     <PageHeader title="Collections journey"
-      subtitle="The collections story from the problem to the result, told with Meridian Valley Bank's own accounts"
+
       meta={tabs} />
   );
   if (loading && !data) return <>{header}<Page><Spinner /></Page></>;
@@ -101,11 +101,11 @@ function CollectionsStory({ tabs }: { tabs: ReactNode }) {
     <>
       {header}
       <Page>
-        <section className="rounded-xl border border-line bg-surface shadow-card">
+        <section className="rounded-lg border border-line bg-surface">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
             <div>
-              <h2 className="text-sm font-semibold text-fg">The journey, step by step</h2>
-              <p className="text-xs text-fg-3">Step {i + 1} of {ORDER.length} · select any step, or use the arrow keys</p>
+              <h2 className="text-sm font-semibold text-fg">Step {i + 1} of {ORDER.length}</h2>
+              <p className="text-xs text-fg-3">Arrow keys to move</p>
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={() => go(i - 1)} disabled={i === 0}>Back</Button>
@@ -131,13 +131,10 @@ function CollectionsStory({ tabs }: { tabs: ReactNode }) {
           </ol>
         </section>
 
-        <section ref={stage} className="rounded-xl border border-line bg-surface shadow-card">
-          <header className="flex items-start gap-3 border-b border-line px-6 py-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-500 text-white">
-              {(() => { const I = STEP[step].icon; return <I className="h-5 w-5" />; })()}</span>
+        <section ref={stage} className="rounded-lg border border-line bg-surface">
+          <header className="flex items-start gap-3 border-b border-line px-6 py-3">
             <div>
-              <p className="text-2xs font-medium text-fg-3">Step {i + 1}</p>
-              <h3 className="text-[19px] font-semibold leading-6 text-fg">{STEP[step].title}</h3>
+              <h3 className="text-base font-semibold leading-6 text-fg">{STEP[step].title}</h3>
               <p className="text-sm text-fg-2">{STEP[step].lead}</p>
             </div>
           </header>
@@ -169,7 +166,7 @@ function Problem({ d }: { d: Data }) {
   const p = d.problem;
   return (
     <>
-      <p data-rise className="max-w-4xl text-[17px] leading-7 text-fg">
+      <p data-rise className="max-w-4xl text-[15px] leading-7 text-fg">
         Today every account that falls behind gets much the same reminders and calls. That spends money on customers who would have paid anyway,
         pushes away customers that contact makes worse, and leaves no way to prove which treatment actually brought money in.
       </p>
@@ -207,7 +204,7 @@ function Today({ d }: { d: Data }) {
           {d.cohorts.map((c) => (
             <div key={c.cohort_id} className="rounded-lg border border-line px-4 py-3">
               <p className="text-sm font-semibold text-fg">{c.name}</p>
-              <p className="num mt-1 text-xl font-semibold text-fg">{num(c.accounts)}</p>
+              <p className="num mt-1 text-lg font-semibold text-fg">{num(c.accounts)}</p>
               <p className="text-xs text-fg-2">accounts · {c.risk_band.toLowerCase()} risk</p>
             </div>
           ))}
@@ -224,7 +221,7 @@ function ProcessLane({ care }: { care?: Record<string, string> }) {
       {PROCESS.map((p, n) => (
         <li key={p.key} className="relative">
           {n > 0 && <ArrowRight aria-hidden className="absolute -left-[13px] top-7 hidden h-4 w-4 text-fg-3 md:block" />}
-          <div className={clsx("h-full rounded-xl border px-4 py-3", care?.[p.key] ? "border-primary-500 bg-primary-50" : "border-line bg-surface")}>
+          <div className={clsx("h-full rounded-lg border px-4 py-3", care?.[p.key] ? "border-primary-500 bg-primary-50" : "border-line bg-surface")}>
             <p.icon className={clsx("h-4 w-4", care?.[p.key] ? "text-primary-500" : "text-fg-3")} />
             <p className="mt-2 text-sm font-semibold text-fg">{p.title}</p>
             <p className="text-xs leading-5 text-fg-2">{p.sub}</p>
@@ -243,7 +240,7 @@ function Flow() {
   const node = (icon: LucideIcon, title: string, sub: string, strong?: boolean) => {
     const I = icon;
     return (
-      <div className={clsx("rounded-xl border px-4 py-3", strong ? "border-primary-500 bg-primary-500 text-white" : "border-line bg-surface")}>
+      <div className={clsx("rounded-lg border px-4 py-3", strong ? "border-primary-500 bg-primary-500 text-white" : "border-line bg-surface")}>
         <I className={clsx("h-4 w-4", strong ? "text-white" : "text-primary-500")} />
         <p className={clsx("mt-2 text-sm font-semibold", strong ? "text-white" : "text-fg")}>{title}</p>
         <p className={clsx("text-xs leading-5", strong ? "text-primary-100" : "text-fg-2")}>{sub}</p>
@@ -263,8 +260,8 @@ function Flow() {
         {arrow("Accounts, each cycle")}
         {node(Database, "Nova", "The bank's data layer: one record per account")}
         {arrow("Account details, sensitive IDs removed")}
-        <div className="rounded-xl border-2 border-primary-500 bg-primary-50 p-3">
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-primary-500"><Cpu className="h-3.5 w-3.5" />CARE</p>
+        <div className="rounded-lg border-2 border-primary-500 bg-primary-50 p-3">
+          <p className="mb-2 text-xs font-semibold text-primary-500">CARE</p>
           <div className="grid grid-cols-2 gap-2">
             {[["Score", "Likely to respond, likely to pay anyway"], ["Route", "Strategy, business as usual, hardship, no contact"],
               ["Decide", "Treatment per customer, control group held back"], ["Guard", "Contact rules checked before every send"]].map(([t, s]) => (
@@ -275,7 +272,7 @@ function Flow() {
         {arrow("Decision: who, what, when")}
         {node(Send, "Channels", "SMS, app, email, calls, letters and agencies")}
       </div>
-      <div data-rise className="flex items-center gap-3 rounded-xl border border-dashed border-primary-500/50 px-4 py-3">
+      <div data-rise className="flex items-center gap-3 rounded-lg border border-dashed border-primary-500/50 px-4 py-3">
         <Repeat className="h-5 w-5 shrink-0 text-primary-500" />
         <p className="text-sm leading-6 text-fg-2"><span className="font-semibold text-fg">The return path.</span> Payments and replies flow back from the channels
           to the bank's systems and through Nova to CARE. CARE learns from each one, and sends a signed update to Nova whenever a person approves or changes a decision.</p>
@@ -314,7 +311,7 @@ function TargetBase({ d }: { d: Data }) {
         <p className="mb-2 text-2xs font-medium text-fg-3">Same days late, same bank risk band, three different right answers</p>
         <div className="grid gap-3 lg:grid-cols-3">
           {d.personas.map((p) => (
-            <div key={p.customer_id} className="flex flex-col rounded-xl border border-line px-4 py-3">
+            <div key={p.customer_id} className="flex flex-col rounded-lg border border-line px-4 py-3">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="text-sm font-semibold text-fg">{p.name}</p>
                 <Link to={`/journeys/${p.customer_id}`} className="font-mono text-2xs text-primary-500 hover:underline">{p.account_number}</Link>
@@ -330,12 +327,9 @@ function TargetBase({ d }: { d: Data }) {
           ))}
         </div>
       </div>
-      <div data-rise className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface-sunken px-4 py-3">
-        <div className="flex items-start gap-3">
-          <MessageSquareText className="mt-0.5 h-5 w-5 shrink-0 text-primary-500" />
-          <p className="text-sm leading-6 text-fg-2"><span className="font-semibold text-fg">Pick a target base in plain English.</span> On the Customers list, ask for
-            the accounts you want, see the query it runs, and use the result as a campaign's target.</p>
-        </div>
+      <div data-rise className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line px-4 py-3">
+        <p className="text-sm leading-6 text-fg-2"><span className="font-semibold text-fg">Pick a target base in plain English.</span> On the Customers list, ask for
+          the accounts you want, see the query it runs, and use the result as a campaign's target.</p>
         <Link to={`/customers?ask=${encodeURIComponent("Likely to respond customers between 30 and 59 days past due who reply to texts and are not in hardship")}`}
           className="inline-flex items-center gap-1 text-sm font-medium text-primary-500 hover:underline">Try it on the Customers list <ArrowRight className="h-4 w-4" /></Link>
       </div>
@@ -347,27 +341,26 @@ function Campaign({ d }: { d: Data }) {
   const rachel = d.personas.find((p) => p.decision) ?? d.personas[0];
   const dec = rachel?.decision;
   const steps = [
-    { icon: Target, title: "The audience", body: "The strategy's groups and filters, or a target base from a question. Only accounts routed to a strategy are in." },
-    { icon: Scale, title: `${pct(d.control_pct, 0)} held back`, body: "A random share gets no treatment. It is the yardstick every result is measured against." },
-    { icon: Cpu, title: "Treatment per customer", body: "CARE picks from the approved treatments by what has worked for customers like this one, and keeps testing." },
-    { icon: ShieldCheck, title: "Contact rules", body: "Permitted hours, contact limits, opt-outs and hardship are checked before every message." },
-    { icon: Send, title: "Sent and followed up", body: "Through the bank's channels, with follow-ups and escalation if there is no payment." },
+    { title: "The audience", body: "The strategy's groups and filters, or a target base from a question. Only accounts routed to a strategy are in." },
+    { title: `${pct(d.control_pct, 0)} held back`, body: "A random share gets no treatment. It is the yardstick every result is measured against." },
+    { title: "Treatment per customer", body: "CARE picks from the approved treatments by what has worked for customers like this one, and keeps testing." },
+    { title: "Contact rules", body: "Permitted hours, contact limits, opt-outs and hardship are checked before every message." },
+    { title: "Sent and followed up", body: "Through the bank's channels, with follow-ups and escalation if there is no payment." },
   ];
   return (
     <>
       <ol data-rise className="grid gap-3 md:grid-cols-5">
         {steps.map((s, n) => (
-          <li key={s.title} className="rounded-xl border border-line px-4 py-3">
-            <div className="flex items-center gap-2"><span className="num flex h-5 w-5 items-center justify-center rounded-full bg-primary-500 text-2xs font-semibold text-white">{n + 1}</span>
-              <s.icon className="h-4 w-4 text-primary-500" /></div>
+          <li key={s.title} className="rounded-lg border border-line px-4 py-3">
+            <span className="num flex h-5 w-5 items-center justify-center rounded-full bg-primary-500 text-2xs font-semibold text-white">{n + 1}</span>
             <p className="mt-2 text-sm font-semibold text-fg">{s.title}</p>
             <p className="text-xs leading-5 text-fg-2">{s.body}</p>
           </li>
         ))}
       </ol>
       {rachel && dec && (
-        <div data-rise className="rounded-xl border border-primary-500/40 bg-primary-50 px-5 py-4">
-          <p className="text-2xs font-medium text-primary-500">One real decision</p>
+        <div data-rise className="rounded-lg border border-line px-5 py-4">
+          <p className="text-2xs font-medium text-fg-3">One real decision</p>
           <p className="mt-1 text-[15px] leading-7 text-fg">
             <span className="font-semibold">{rachel.name}</span> is in <span className="font-semibold">{dec.strategy}</span>.{" "}
             {dec.group === "Control" ? "The account was held back in the control group, so nothing was sent." : <>CARE chose <span className="font-semibold">{dec.treatment}</span>{dec.probability !== null ? <> ({pct(dec.probability, 0)} chance it was the best option for this customer)</> : null}.</>}
@@ -379,7 +372,7 @@ function Campaign({ d }: { d: Data }) {
       )}
       {d.strategies.length > 0 && (
         <div data-rise>
-          <p className="mb-2 text-2xs font-medium text-fg-3">Campaigns running now</p>
+          <p className="mb-2 text-2xs font-medium text-fg-3">Strategies running now</p>
           <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
             {d.strategies.slice(0, 6).map((s) => (
               <Link key={s.campaign_id} to={`/strategies/${s.campaign_id}`} className="rounded-lg border border-line px-3 py-2 transition-colors hover:bg-surface-hover">
@@ -403,7 +396,7 @@ function Intervene() {
         agency: "Proposes which late-stage accounts to place and with which agency. A person approves every placement.",
         chargeoff: "In recovery, offers settlements, payment requests or a specialist by what works for each segment.",
       }} />
-      <div data-rise className="flex items-center gap-3 rounded-xl border border-dashed border-primary-500/50 px-4 py-3">
+      <div data-rise className="flex items-center gap-3 rounded-lg border border-dashed border-primary-500/50 px-4 py-3">
         <Repeat className="h-5 w-5 shrink-0 text-primary-500" />
         <p className="text-sm leading-6 text-fg-2"><span className="font-semibold text-fg">Across all of it:</span> every payment, non-payment and reply comes back
           and changes the next decision. The bank's process stays the same; CARE decides inside it.</p>
@@ -436,20 +429,19 @@ function Better({ d }: { d: Data }) {
 
 /* ------------------------------------------------------------------ pieces */
 
-function Stat({ icon: Icon, label, value, sub, strong }: { icon: LucideIcon; label: string; value: string; sub: string; strong?: boolean }) {
+function Stat({ label, value, sub, strong }: { icon: LucideIcon; label: string; value: string; sub: string; strong?: boolean }) {
   return (
-    <div data-rise className={clsx("rounded-xl border px-4 py-3", strong ? "border-primary-500 bg-primary-50" : "border-line")}>
-      <div className="flex items-center justify-between"><p className="text-xs text-fg-2">{label}</p><Icon className="h-4 w-4 text-primary-500" /></div>
-      <p className="num mt-1 text-[26px] font-semibold leading-8 text-fg">{value}</p>
+    <div data-rise className={clsx("rounded-lg border px-4 py-3", strong ? "border-primary-500" : "border-line")}>
+      <p className="text-xs text-fg-2">{label}</p>
+      <p className="num mt-1 text-[22px] font-semibold leading-7 text-fg">{value}</p>
       <p className="text-xs text-fg-3">{sub}</p>
     </div>
   );
 }
 
-function Pain({ icon: Icon, title, body }: { icon: LucideIcon; title: string; body: string }) {
+function Pain({ title, body }: { icon: LucideIcon; title: string; body: string }) {
   return (
-    <div data-rise className="flex gap-3 rounded-xl border border-line px-4 py-3">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-primary-500"><Icon className="h-4 w-4" /></span>
+    <div data-rise className="rounded-lg border border-line px-4 py-3">
       <div><p className="text-sm font-semibold text-fg">{title}</p><p className="text-xs leading-5 text-fg-2">{body}</p></div>
     </div>
   );

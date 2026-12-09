@@ -57,8 +57,10 @@ def _delta(cur: float | None, prev: float | None) -> float | None:
     return round((cur - prev) / prev, 4)
 
 
-def dashboard(db: Session, user, product: str | None, process: str, period: int, mine: bool) -> dict:
-    now = datetime.now(UTC)
+def dashboard(db: Session, user, product: str | None, process: str, period: int, mine: bool,
+              until: datetime | None = None) -> dict:
+    """`until` ends a custom range (never later than now); the period runs back from it."""
+    now = min(until, datetime.now(UTC)) if until else datetime.now(UTC)
     now_s = _iso(now)
     since, before = _iso(now - timedelta(days=period)), _iso(now - timedelta(days=2 * period))
     starts = _week_starts(now)
@@ -79,11 +81,17 @@ def dashboard(db: Session, user, product: str | None, process: str, period: int,
     seen = [(d, outs.get(d.decision_id)) for d in decs]
     seen = [(d, o) for d, o in seen if o is not None and o.observed_at <= now_s]
 
+    def first_contact(d, o) -> bool:
+        """A treated first contact that reached the customer: the group a payment rate
+        compares with control, as in analytics.stats_from_rows. Second tries have no
+        control group; their payments still count in the money collected."""
+        return d.group == "Treatment" and d.origin != "next_try" and o.reward is not None
+
     def money_in(lo: str, hi: str) -> float:
         return round(sum(o.amount for _, o in seen if o.paid and lo < o.observed_at <= hi), 2)
 
     def rates(lo: str, hi: str) -> tuple[float | None, float | None, int]:
-        t = [(d, o) for d, o in seen if lo < d.decided_at <= hi and d.group == "Treatment"]
+        t = [(d, o) for d, o in seen if lo < d.decided_at <= hi and first_contact(d, o)]
         c = [(d, o) for d, o in seen if lo < d.decided_at <= hi and d.group == "Control"]
         return _rate(sum(o.paid for _, o in t), len(t)), _rate(sum(o.paid for _, o in c), len(c)), len(t)
 
@@ -101,7 +109,7 @@ def dashboard(db: Session, user, product: str | None, process: str, period: int,
                 w_cash_c[b] += o.amount
         b = _bucket(d.decided_at, starts)
         if b is not None:
-            box = w_treat if d.group == "Treatment" else w_ctrl if d.group == "Control" else None
+            box = w_treat if first_contact(d, o) else w_ctrl if d.group == "Control" else None
             if box is not None:
                 box[b][0] += int(o.paid)
                 box[b][1] += 1
@@ -171,17 +179,18 @@ def dashboard(db: Session, user, product: str | None, process: str, period: int,
     strategies = []
     for cid, c in sorted(camps.items()):
         mine_rows = [(d, o) for d, o in seen if d.campaign_id == cid]
-        t = [(d, o) for d, o in mine_rows if d.group == "Treatment"]
+        t_all = [(d, o) for d, o in mine_rows if d.group == "Treatment"]
+        t = [(d, o) for d, o in t_all if first_contact(d, o)]
         k = [(d, o) for d, o in mine_rows if d.group == "Control"]
         tr, cr = _rate(sum(o.paid for _, o in t), len(t)), _rate(sum(o.paid for _, o in k), len(k))
-        if not t and c.status not in ("Live", "Paused"):
+        if not t_all and c.status not in ("Live", "Paused"):
             continue
         gap = round(tr - c.recovery_target, 4) if tr is not None else None
         strategies.append({"campaign_id": cid, "name": c.name, "status": c.status, "treated": len(t),
                            "payment_rate": tr, "control_rate": cr,
                            "lift": round(tr - cr, 4) if tr is not None and cr is not None else None,
                            "target": c.recovery_target, "deviation": gap,
-                           "collected": round(sum(o.amount for _, o in t if o.paid), 2),
+                           "collected": round(sum(o.amount for _, o in t_all if o.paid), 2),
                            "state": None if gap is None else "on_track" if gap >= 0 else "watch" if gap >= -0.05 else "off_track"})
 
     # ---- account flow: book -> route or recovery status -> outcome ----------------

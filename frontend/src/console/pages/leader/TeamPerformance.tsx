@@ -13,7 +13,7 @@ export default function TeamPerformance() {
   if (loading || !data) return <Spinner />;
   return (
     <>
-      <PageHeader title="Team performance" subtitle="Strategy analysts, their strategies and what those strategies caused" />
+      <PageHeader title="Team performance" />
       <Page>
         <Card flush>
           <Table>
@@ -34,7 +34,7 @@ export default function TeamPerformance() {
         </Card>
         <div className="grid gap-4 lg:grid-cols-2">
           <Card title="Recovered by strategy analyst"><BarList rows={data.team.map((r) => ({ label: r.name, value: r.recovered }))} format={(v) => money(v ?? 0)} /></Card>
-          <Card title="Uplift over control by strategy analyst" subtitle="Small portfolios swing; read alongside account counts">
+          <Card title="Uplift over control by strategy analyst">
             <BarList rows={data.team.map((r) => ({ label: r.name, value: Math.max(0, r.uplift ?? 0), sub: `${num(r.accounts)} accounts` }))} format={(v) => pct(v ?? 0)} />
           </Card>
         </div>

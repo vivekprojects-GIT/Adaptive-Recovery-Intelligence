@@ -100,7 +100,7 @@ export function StrategyActions({ s, onChange, compact, onDeleted }: {
   ];
 
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
+    <div className={`flex items-center justify-end gap-1.5 ${compact ? "flex-nowrap whitespace-nowrap" : "flex-wrap"}`}>
       {!compact && canEdit && (
         <Button size={size} variant="secondary" icon={s.open_revision ? <GitBranch className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
           loading={busy === "revise"} onClick={edit}>{editLabel}</Button>
@@ -211,7 +211,11 @@ export function waveMessage(r: WaveRun, names: Record<string, string>): string {
 }
 
 /** Run the next wave, or five in a row. Learning updates between waves. */
-export function WaveButton({ s, onDone, size = "md" }: { s: Strategy; onDone: (r: WaveRun) => void; size?: "sm" | "md" }) {
+export function WaveButton({ s, onDone, size = "md", compact }: {
+  s: Strategy; onDone: (r: WaveRun) => void; size?: "sm" | "md";
+  /** In a list: only the next wave. Running five in a row is on the strategy page. */
+  compact?: boolean;
+}) {
   const { can, refresh } = useSession();
   const { run, busy } = useAction();
   const toast = useToast();
@@ -227,8 +231,8 @@ export function WaveButton({ s, onDone, size = "md" }: { s: Strategy; onDone: (r
     <div className="inline-flex items-center gap-1">
       <Button size={size} variant="primary" icon={<Play className="h-3.5 w-3.5" />} loading={busy === "w1"} disabled={busy === "w5"}
         onClick={() => go(1)}>Run next wave</Button>
-      <Button size={size} variant="secondary" loading={busy === "w5"} disabled={busy === "w1"} onClick={() => go(5)}
-        title="Run five waves in a row. Beliefs update after each one.">Run 5</Button>
+      {!compact && <Button size={size} variant="secondary" loading={busy === "w5"} disabled={busy === "w1"} onClick={() => go(5)}
+        title="Run five waves in a row. Beliefs update after each one.">Run 5</Button>}
     </div>
   );
 }
@@ -237,16 +241,16 @@ export function WaveButton({ s, onDone, size = "md" }: { s: Strategy; onDone: (r
 export function StrategyVsTreatment({ compact }: { compact?: boolean }) {
   const items = [
     { term: "Treatment", what: "One approved action CARE can take with a customer.",
-      example: "A reminder SMS, an in-app nudge, a 3-instalment payment plan, an agent call.",
+      example: "A reminder SMS, an in-app notification, a 3-instalment payment plan, an agent call.",
       who: "Defined once in the Treatment playbook, with its eligibility rules and cost." },
     { term: "Strategy", what: "A plan that decides who gets which treatment, and measures the result.",
       example: "Payment Plan Offer: 30 DPD medium-risk customers, choosing between a plan, an SMS and an app nudge, with 20% kept as a control group.",
       who: "Built by a strategy analyst, approved by an executive. CARE learns which of its treatments works best." },
   ];
   return (
-    <div className={compact ? "grid gap-3 sm:grid-cols-2" : "grid gap-3 rounded-lg border border-line bg-surface p-4 shadow-card sm:grid-cols-2"}>
+    <div className={compact ? "grid gap-4 sm:grid-cols-2" : "grid gap-4 rounded-lg border border-line bg-surface p-4 sm:grid-cols-2"}>
       {items.map((i) => (
-        <div key={i.term} className="rounded-md bg-surface-sunken p-3">
+        <div key={i.term} className="min-w-0">
           <p className="text-[13px] font-semibold text-fg">{i.term}</p>
           <p className="mt-0.5 text-xs leading-5 text-fg">{i.what}</p>
           <p className="mt-1.5 text-2xs leading-4 text-fg-2"><span className="font-medium">For example:</span> {i.example}</p>

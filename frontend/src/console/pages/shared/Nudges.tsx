@@ -2,12 +2,13 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { dateTime } from "../../lib/format";
 import { useApi } from "../../lib/session";
-import { Card, Chip, Empty, ErrorState, Page, PageHeader, Pager, Pills, Spinner, StatusChip, Table, Td, Th, Tr } from "../../ui/ui";
+import { Card, Chip, Empty, ErrorState, Pager, Select, Spinner, StatusChip, Table, Td, Th, Tr } from "../../ui/ui";
 
 interface Row { nudge_id: string; decision_id: string; campaign_id: string; customer_id: number; customer: string; account_number: string | null; channel: string;
   treatment_code: string; status: string; touch: number; escalation: boolean; manual: boolean; scheduled_at: string; sent_at: string | null }
 
-export default function Nudges() {
+/** Messages sent or held; a tab of Decisions. */
+export function NudgeList() {
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? "";
   const page = Number(params.get("page") ?? 1);
@@ -20,17 +21,17 @@ export default function Nudges() {
   const set = (k: string, v: string) => { const n = new URLSearchParams(params); v ? n.set(k, v) : n.delete(k); if (k !== "page") n.delete("page"); setParams(n); };
   return (
     <>
-      <PageHeader title="Nudges" subtitle="Every message and call CARE scheduled, with what happened to it" />
-      <Page>
-        <Pills value={status} onChange={(v) => set("status", v)} options={[
-          { id: "", label: "All", count: all }, { id: "Clicked", label: "Clicked", count: c.Clicked ?? 0 },
-          { id: "Opened", label: "Opened", count: c.Opened ?? 0 }, { id: "Delivered", label: "Delivered", count: c.Delivered ?? 0 },
-          { id: "Held", label: "Held by guard", count: c.Held ?? 0 }, { id: "Failed", label: "Failed", count: c.Failed ?? 0 },
-        ]} />
         <Card flush>
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+            <Select className="w-52 [&_select]:h-8" value={status} onChange={(v) => set("status", v)} options={[
+              { value: "", label: `All statuses (${all.toLocaleString()})` },
+              ...([["Clicked", "Clicked"], ["Opened", "Opened"], ["Delivered", "Delivered"], ["Held", "Held by guard"], ["Failed", "Failed"]] as const)
+                .map(([v, l]) => ({ value: v, label: `${l} (${(c[v] ?? 0).toLocaleString()})` })),
+            ]} />
+          </div>
           {loading && !data ? <Spinner /> : (
             <Table>
-              <thead><tr><Th>Nudge</Th><Th>Customer</Th><Th>Strategy</Th><Th>Channel</Th><Th>Type</Th><Th>Status</Th><Th>Sent</Th></tr></thead>
+              <thead><tr><Th>Message</Th><Th>Customer</Th><Th>Strategy</Th><Th>Channel</Th><Th>Type</Th><Th>Status</Th><Th>Sent</Th></tr></thead>
               <tbody>
                 {data?.rows.map((n) => (
                   <Tr key={n.nudge_id} onClick={() => navigate(`/nudges/${n.nudge_id}`)}>
@@ -38,9 +39,9 @@ export default function Nudges() {
                     <Td>{n.customer}<span className="block text-2xs text-fg-3">{n.account_number}</span></Td>
                     <Td className="text-xs">{n.campaign_id}</Td>
                     <Td>{n.channel}</Td>
-                    <Td>{n.manual ? <Chip tone="warn">manual</Chip> : n.escalation ? <Chip tone="serious">escalation</Chip> : <Chip tone="neutral">touch {n.touch}</Chip>}</Td>
+                    <Td className="text-xs">{n.manual ? <Chip tone="warn" title="Typed by a strategy analyst, not an approved template">Manual</Chip> : n.escalation ? "Escalation" : `Touch ${n.touch}`}</Td>
                     <Td><StatusChip status={n.status} /></Td>
-                    <Td className="text-xs text-fg-3">{dateTime(n.sent_at ?? n.scheduled_at)}</Td>
+                    <Td className="whitespace-nowrap text-xs text-fg-3">{dateTime(n.sent_at ?? n.scheduled_at)}</Td>
                   </Tr>
                 ))}
                 {!data?.rows.length && <Empty cols={7}>No nudges match.</Empty>}
@@ -49,7 +50,6 @@ export default function Nudges() {
           )}
           {data && <Pager page={page} pageSize={25} total={data.total} onPage={(p) => set("page", String(p))} />}
         </Card>
-      </Page>
     </>
   );
 }

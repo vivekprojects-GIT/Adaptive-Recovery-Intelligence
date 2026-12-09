@@ -44,9 +44,9 @@ const TONE_PREVIEW: Record<string, string> = {
 };
 
 const SUBTITLE = [
-  "Who this strategy is for. The Propensity Router decides which of these customers a strategy may contact.",
-  "What the strategy may send. Thompson sampling learns which of these works for which customer.",
-  "Check the audience and the experiment, then submit it for approval.",
+  "The Propensity Router decides which of these customers the strategy may contact.",
+  "Thompson sampling learns which treatment works for which customer.",
+  "An executive approves the strategy before it launches.",
 ];
 
 function numOrNull(v: string) { return v === "" ? null : Number(v); }
@@ -171,7 +171,6 @@ export default function GuidedBuild({ id }: { id?: string }) {
     <div className="grid gap-4 lg:grid-cols-[180px_minmax(0,1fr)_280px]">
       {/* step rail */}
       <div className="space-y-1">
-        <p className="label px-2 pb-1">Steps</p>
         {STEPS.map((s, i) => (
           <button key={s} onClick={() => setStep(i)} className={clsx("flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px]",
             step === i ? "bg-primary-50 font-medium text-primary-600" : "text-fg-2 hover:bg-surface-hover")}>
@@ -231,21 +230,20 @@ export default function GuidedBuild({ id }: { id?: string }) {
 
         {step === 0 && (
           <div className="space-y-4">
-            <Field label="Strategy name" required><input id="strategy-name" className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Medium-Risk Payment Plan Flow" /></Field>
+            <Field label="Strategy name" required><input id="strategy-name" className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Medium-risk payment plan flow" /></Field>
             <Field label="Description"><textarea id="strategy-description" rows={2} className={`${inputCls} h-auto py-2`} value={form.description} onChange={(e) => set("description", e.target.value)} /></Field>
             {form.target_query && (
-              <div className="rounded-lg border border-primary-500/40 bg-primary-50 px-3 py-2.5">
+              <div className="rounded-lg border border-line px-3 py-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-2xs font-medium text-primary-500">Target accounts from a question</p>
+                    <p className="text-2xs font-medium text-fg-3">Accounts from a question</p>
                     <p className="mt-0.5 text-sm font-medium text-fg">"{form.target_query.question}"</p>
-                    <p className="mt-0.5 text-xs text-fg-2">Only accounts that match this question, and are as late as picked below, are in the audience. It came from the Customers list.</p>
                   </div>
                   {editable && <Button size="sm" variant="ghost" onClick={() => set("target_query", null)}>Remove</Button>}
                 </div>
               </div>
             )}
-            <Field label="How late" hint="The groups Meridian Valley Bank's collections system hands over, by days past due. CARE does not re-segment them.">
+            <Field label="How late">
               <div className="grid gap-2 sm:grid-cols-2">
                 {cohorts.map((c) => (
                   <CheckCard key={c.cohort_id} checked={form.target_cohorts.includes(c.cohort_id)} onChange={() => toggle("target_cohorts", c.cohort_id)}
@@ -259,7 +257,7 @@ export default function GuidedBuild({ id }: { id?: string }) {
                 <Field label="Maximum balance ($)"><input id="max-balance" type="number" className={inputCls} value={form.max_balance ?? ""} onChange={(e) => set("max_balance", numOrNull(e.target.value))} placeholder="No ceiling" /></Field>
                 <Field label="Minimum days past due"><input id="min-dpd" type="number" className={inputCls} value={form.min_dpd ?? ""} onChange={(e) => set("min_dpd", numOrNull(e.target.value))} placeholder="Any" /></Field>
                 <Field label="Maximum days past due"><input id="max-dpd" type="number" className={inputCls} value={form.max_dpd ?? ""} onChange={(e) => set("max_dpd", numOrNull(e.target.value))} placeholder="Any" /></Field>
-                <Field label="Minimum times delinquent (12 months)" hint="Earlier delinquencies, from the account's history.">
+                <Field label="Minimum times delinquent (12 months)">
                   <input id="min-delinquencies" type="number" min={0} max={12} className={inputCls} value={form.min_delinquencies ?? ""}
                     onChange={(e) => set("min_delinquencies", numOrNull(e.target.value))} placeholder="Any" />
                 </Field>
@@ -268,7 +266,7 @@ export default function GuidedBuild({ id }: { id?: string }) {
                     onChange={(e) => set("max_delinquencies", numOrNull(e.target.value))} placeholder="Any" />
                 </Field>
               </div>
-              <Field label="Client risk bands" hint="From Meridian Valley Bank's risk model. Leave empty to accept every band.">
+              <Field label="Client risk bands" hint="Leave empty for every band.">
                 <div className="flex flex-wrap gap-2">
                   {["Low", "Medium", "High", "Very high"].map((b) => (
                     <button key={b} type="button" onClick={() => toggle("risk_bands", b)} className={clsx("h-8 rounded-lg border px-3 text-[13px]",
@@ -285,10 +283,6 @@ export default function GuidedBuild({ id }: { id?: string }) {
 
         {step === 1 && (
           <div className="space-y-4">
-            <p className="text-xs leading-5 text-fg-2">
-              Pick the treatments this strategy may use. A treatment is one approved action from the playbook; the strategy
-              decides which customers are in it, and CARE learns which of these treatments works best for each of them.
-            </p>
             <div className="space-y-2">
               {offered.map((t) => (
                 <CheckCard key={t.code} checked={form.treatment_codes.includes(t.code)} onChange={() => toggle("treatment_codes", t.code)}
@@ -315,7 +309,6 @@ export default function GuidedBuild({ id }: { id?: string }) {
                       .map((t) => ({ value: t.code, label: `${t.name} (${t.channel})${t.status === "Retired" ? " - retired" : ""}` }))]} />
                 </Field>
               </div>
-              <p className="text-2xs leading-4 text-fg-3">When a customer does not pay inside the evaluation window, they get one more try with a different treatment.</p>
             </Optional>
           </div>
         )}
@@ -334,12 +327,11 @@ export default function GuidedBuild({ id }: { id?: string }) {
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Kpi label="Customers it reaches" value={num(est?.eligible)} sub={est ? `of ${num(est.matching)} that match the audience` : "Pick how late first"} />
-              <Kpi label="Control / experiment" metric="control_group" value={est ? `${num(est.control)} / ${num(est.treatment)}` : "—"} sub="randomised split" />
-              <Kpi label="Smallest detectable lift" metric="mde" value={mde ? `${(mde * 100).toFixed(1)} points` : "—"} tone={mde && mde > 0.12 ? "warn" : "neutral"} sub="smallest lift this audience can prove" />
+              <Kpi label="Control / experiment" metric="control_group" value={est ? `${num(est.control)} / ${num(est.treatment)}` : "—"} sub="Randomised split" />
+              <Kpi label="Smallest detectable lift" metric="mde" value={mde ? `${(mde * 100).toFixed(1)} points` : "—"} tone={mde && mde > 0.12 ? "warn" : "neutral"} />
             </div>
             {mde && mde > 0.12 && (
               <Banner tone="warn" title="This audience is too small to prove a typical effect">
-                Collections treatments usually move payment by 4-9 points. Run it as a standing strategy over several months, or widen the audience, before treating the result as a verdict.
               </Banner>
             )}
             <Optional title="Contact cadence" summary={rhythm}>
@@ -362,7 +354,7 @@ export default function GuidedBuild({ id }: { id?: string }) {
             </Optional>
             <Optional title="Experiment design" summary={experiment}>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Field label="Control group size" hint="Kept on business as usual. Fixed for the life of the strategy.">
+                <Field label="Control group size" hint="Fixed for the life of the strategy.">
                   <Select value={String(form.control_pct)} onChange={(v) => set("control_pct", Number(v))}
                     options={[0.1, 0.15, 0.2, 0.25, 0.3, 0.4].map((x) => ({ value: String(x), label: pct(x, 0) }))} />
                 </Field>
@@ -376,13 +368,13 @@ export default function GuidedBuild({ id }: { id?: string }) {
         )}
       </Card>
 
-      {/* assistant rail */}
+      {/* estimate rail */}
       <div className="space-y-4">
-        <Card title="Live estimate" subtitle="Who this strategy would reach, as you fill it in">
+        <Card title="Live estimate">
           {est ? (
             <div className="space-y-2.5">
-              <div className="flex items-baseline justify-between"><span className="text-xs text-fg-2">Customers that match the audience</span><span className="num text-[15px] font-semibold">{num(est.matching)}</span></div>
-              <div className="flex items-baseline justify-between"><span className="text-xs text-fg-2">Sent to strategies by the router</span><span className="num text-[15px] font-semibold text-primary-500">{num(est.eligible)}</span></div>
+              <div className="flex items-baseline justify-between gap-2"><span className="text-xs text-fg-2">Customers that match the audience</span><span className="num text-[13px] font-semibold">{num(est.matching)}</span></div>
+              <div className="flex items-baseline justify-between gap-2"><span className="text-xs text-fg-2">Sent to strategies by the router</span><span className="num text-[13px] font-semibold">{num(est.eligible)}</span></div>
               {est.validation > 0 && <p className="flex justify-between gap-2 text-2xs text-fg-3"><span>of which its validation share</span><span className="num">{num(est.validation)}</span></p>}
               {est.exclusions.length > 0 && (
                 <div className="border-t border-line pt-2">
@@ -393,17 +385,17 @@ export default function GuidedBuild({ id }: { id?: string }) {
             </div>
           ) : <p className="text-xs text-fg-3">Pick how late to see who this strategy would reach.</p>}
         </Card>
-        <Card title="Recommendations" subtitle="From live results for accounts this late">
+        <Card title="Recommendations">
           {!form.target_cohorts.length && <p className="text-xs text-fg-3">Pick how late to see recommendations.</p>}
-          <div className="space-y-2.5">
+          <div className="divide-y divide-line">
             {recs?.recommendations.map((r) => (
-              <div key={r.title} className="rounded-lg border border-line bg-surface-sunken/60 p-2.5">
+              <div key={r.title} className="py-2 first:pt-0 last:pb-0">
                 <p className="text-xs font-semibold text-fg">{r.title}</p>
                 <p className="mt-1 text-2xs leading-4 text-fg-2">{r.body}</p>
                 {r.campaign_id && (
                   <button className="mt-1.5 text-2xs font-semibold text-primary-500 hover:underline"
                     onClick={() => run("clone", () => api.post<Strategy>(`/strategies/${r.campaign_id}/clone`), (x) => `Cloned into ${x.campaign_id}.`)
-                      .then((x) => x && navigate(`/builder/${x.campaign_id}`))}>Clone {r.campaign_id} →</button>
+                      .then((x) => x && navigate(`/builder/${x.campaign_id}`))}>Clone {r.campaign_id}</button>
                 )}
               </div>
             ))}

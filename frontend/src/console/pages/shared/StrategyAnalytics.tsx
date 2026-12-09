@@ -1,15 +1,15 @@
-import clsx from "clsx";
-import { ChevronDown, ExternalLink, Search } from "lucide-react";
-import { Fragment, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { ExternalLink, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
 import type { AnalyticsRow } from "../../lib/api";
 import { money, num, pct, pp } from "../../lib/format";
-import { useApi } from "../../lib/session";
+import { useApi, useSession } from "../../lib/session";
+import { CompareView } from "../leader/StrategyCompare";
 import { AllocationChart, SERIES, UpliftRow } from "../../ui/charts";
 import { LEARNING_TONE, RESULT_TONE } from "../../ui/domain";
 import {
-  Button, Card, Chip, Empty, ErrorState, Kpi, KV, Page, PageHeader, Pills, Select, Spinner, StatusChip, Table, Td, Th, Tr,
+  Button, Card, Chip, Empty, ErrorState, ExpandTr, Kpi, KV, Page, PageHeader, Pills, Select, Spinner, StatusChip, Table, Tabs, Td, Th, Tr,
   inputCls,
 } from "../../ui/ui";
 
@@ -43,7 +43,7 @@ function Detail({ row }: { row: AnalyticsRow }) {
   const ls = row.learning_state;
   const s = row.stats;
   return (
-    <div className="grid gap-5 border-t border-line bg-surface-sunken/40 px-4 py-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <div className="grid gap-5 pt-1 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-3">
         <div className="space-y-1.5 text-[13px] leading-5">
           <p><span className="label mr-2 inline-block w-16">Result</span>{row.results_state.verdict}</p>
@@ -60,7 +60,7 @@ function Detail({ row }: { row: AnalyticsRow }) {
                     <span className="flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: SERIES[i % 5] }} />
                       <span className={a.code === ls.lead?.code ? "font-medium" : "text-fg-2"}>{a.name}</span>
-                      {a.prior === "uniform" && <Chip tone="info" title="No track record: started from a flat prior">new</Chip>}
+                      {a.prior === "uniform" && <Chip tone="info" title="No track record: started from a flat prior">New</Chip>}
                     </span>
                   </Td>
                   <Td align="right">{pct(a.mean, 0)}<span className="block text-2xs text-fg-3">{pct(a.low, 0)}–{pct(a.high, 0)}</span></Td>
@@ -80,13 +80,10 @@ function Detail({ row }: { row: AnalyticsRow }) {
             </tbody>
           </Table>
         </div>
-        <p className="text-2xs leading-4 text-fg-3">
-          Payment rate is the engine's current belief, with its 95% range. Recent customers covers the last {ls.recent_waves} wave{ls.recent_waves === 1 ? "" : "s"}. Eligible is the share of this strategy's audience the treatment's rules allow.
-        </p>
       </div>
       <div className="min-w-0 space-y-3">
         <div>
-          <p className="label mb-1">Who got what, wave by wave</p>
+          <p className="label mb-1">Allocation by wave</p>
           <AllocationChart learning={row.learning} height={190} />
         </div>
         <KV items={[
@@ -112,7 +109,9 @@ export default function StrategyAnalytics() {
   const [view, setView] = useState<View>("running");
   const [sort, setSort] = useState<SortKey>("uplift");
   const [q, setQ] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const { can } = useSession();
+  const [params, setParams] = useSearchParams();
+  const compare = can("compare_strategies") && params.get("tab") === "compare";
 
   const all = useMemo(() => data?.strategies ?? [], [data]);
   const running = all.filter((r) => r.status !== "Archived");
@@ -133,9 +132,13 @@ export default function StrategyAnalytics() {
 
   return (
     <>
-      <PageHeader title="Strategy analytics"
-        subtitle="How every strategy is doing against its own control group, and what Thompson sampling has learned in each" />
+      <PageHeader title="Strategy analytics" />
       <Page>
+        {can("compare_strategies") && (
+          <Tabs<string> active={compare ? "compare" : "all"} onChange={(t) => setParams(t === "compare" ? { tab: "compare" } : {})}
+            tabs={[{ id: "all", label: "All strategies" }, { id: "compare", label: "Compare" }]} />
+        )}
+        {compare ? <CompareView /> : (<>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
           <Kpi label="Strategies running" value={live} sub={`${running.length - live} paused`} />
           <Kpi label="Proven better than control" metric="lift" value={proven} tone={proven ? "good" : "neutral"}
@@ -171,62 +174,51 @@ export default function StrategyAnalytics() {
           <Table>
             <thead><tr>
               <Th>Strategy</Th><Th>Status</Th><Th>Paid vs control</Th><Th>Uplift over control</Th>
-              <Th>Thompson sampling</Th><Th>Recent mix</Th><Th align="right">Recovered</Th><Th w="36px" />
+              <Th>Thompson sampling</Th><Th>Recent mix</Th><Th align="right">Recovered</Th>
             </tr></thead>
             <tbody>
               {rows.map((r) => {
-                const isOpen = open === r.campaign_id;
                 const ls = r.learning_state;
                 return (
-                  <Fragment key={r.campaign_id}>
-                    <Tr onClick={() => setOpen(isOpen ? null : r.campaign_id)} className={isOpen ? "bg-primary-50/40" : undefined}>
-                      <Td>
-                        <span className="block font-medium text-fg">{r.name}</span>
-                        <span className="font-mono text-2xs text-fg-3">{r.campaign_id} · v{r.version} · {r.owner}</span>
-                      </Td>
-                      <Td><StatusChip status={r.status} /></Td>
-                      <Td>
-                        <span className="num font-medium">{pct(r.stats.recovery_rate, 0)}</span>
-                        <span className="text-fg-3"> vs </span><span className="num">{pct(r.stats.control_rate, 0)}</span>
-                        <span className="block text-2xs text-fg-3">{num(r.stats.treated)} treated · {num(r.stats.control)} control</span>
-                      </Td>
-                      <Td>
-                        <span className="flex items-center gap-2">
-                          <UpliftRow compact uplift={r.stats.uplift} ci={r.stats.uplift_ci} />
-                          <span className="num text-xs font-medium">{pp(r.stats.uplift)}</span>
-                        </span>
-                        <Chip tone={RESULT_TONE[r.results_state.state]} className="mt-1">{r.results_state.state}</Chip>
-                      </Td>
-                      <Td>
-                        <Chip tone={LEARNING_TONE[ls.state]}>{ls.state}</Chip>
-                        {ls.lead && ls.learned > 0 && (
-                          <span className="mt-1 block text-xs text-fg-2">{ls.lead.name} · {pct(ls.lead.p_best, 0)} sure</span>
-                        )}
-                      </Td>
-                      <Td><MixBar row={r} /></Td>
-                      <Td align="right">{money(r.stats.recovered, true)}</Td>
-                      <Td align="right"><ChevronDown className={clsx("h-4 w-4 text-fg-3 transition", isOpen && "rotate-180")} /></Td>
-                    </Tr>
-                    {isOpen && (
-                      // w-0 + min-w-full: the panel fills the row but adds nothing to the
-                      // table's own sizing, so opening a row never reflows the columns.
-                      <tr><td colSpan={8} className="p-0"><div className="w-0 min-w-full"><Detail row={r} /></div></td></tr>
-                    )}
-                  </Fragment>
+                  <ExpandTr key={r.campaign_id} cols={7} cells={[
+                    <span key="c178">
+                      <span className="block font-medium text-fg">{r.name}</span>
+                      <span className="font-mono text-2xs text-fg-3">{r.campaign_id} · v{r.version} · {r.owner}</span>
+                    </span>,
+                    <StatusChip key="c182" status={r.status} />,
+                    <span key="c183">
+                      <span className="num font-medium">{pct(r.stats.recovery_rate, 0)}</span>
+                      <span className="text-fg-3"> vs </span><span className="num">{pct(r.stats.control_rate, 0)}</span>
+                      <span className="block text-2xs text-fg-3">{num(r.stats.treated)} treated · {num(r.stats.control)} control</span>
+                    </span>,
+                    <span key="c188">
+                      <span className="flex items-center gap-2">
+                        <UpliftRow compact uplift={r.stats.uplift} ci={r.stats.uplift_ci} />
+                        <span className="num text-xs font-medium">{pp(r.stats.uplift)}</span>
+                      </span>
+                      <Chip tone={RESULT_TONE[r.results_state.state]} className="mt-1">{r.results_state.state}</Chip>
+                    </span>,
+                    <span key="c195">
+                      <Chip tone={LEARNING_TONE[ls.state]}>{ls.state}</Chip>
+                      {ls.lead && ls.learned > 0 && (
+                        <span className="mt-1 block text-xs text-fg-2">{ls.lead.name} · {pct(ls.lead.p_best, 0)} sure</span>
+                      )}
+                    </span>,
+                    <MixBar key="c201" row={r} />,
+                    <span key="c202" className="num block text-right">{money(r.stats.recovered, true)}</span>,
+                  ]} details={
+                    // w-0 + min-w-full: the panel fills the row but adds nothing to the
+                    // table's own sizing, so opening a row never reflows the columns.
+                    <div className="w-0 min-w-full"><Detail row={r} /></div>
+                  } />
                 );
               })}
-              {!rows.length && <Empty cols={8}>No strategies match.</Empty>}
+              {!rows.length && <Empty cols={7}>No strategies match.</Empty>}
             </tbody>
           </Table>
         </Card>
 
-        <Card title="How to read this">
-          <ul className="grid gap-3 text-[13px] leading-5 text-fg-2 md:grid-cols-3">
-            <li><span className="font-medium text-fg">Uplift over control</span> is the honest measure: the strategy's paid rate minus its own randomised control group's. It is proven once the 95% range clears zero. Until then, small groups can swing either way.</li>
-            <li><span className="font-medium text-fg">Thompson sampling</span> shows how sure the engine is that one treatment is best: settled at 80% or more, leaning from 60%, exploring below that. Exploring is normal while the evidence is thin.</li>
-            <li><span className="font-medium text-fg">A favourite can still reach few customers</span> when few are eligible for it, or when customer fit sends people elsewhere. Open a strategy to see which: the verdict says so.</li>
-          </ul>
-        </Card>
+        </>)}
       </Page>
     </>
   );

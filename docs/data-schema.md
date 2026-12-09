@@ -258,7 +258,7 @@ scored. Do not contact is never included.
 | Code | Treatment | Channel | Needs a person |
 | --- | --- | --- | --- |
 | S1 | Reminder SMS | SMS | Only above the review threshold |
-| S2 | In-app nudge | App push | Only above the review threshold |
+| S2 | In-app notification | App push | Only above the review threshold |
 | S3 | Split payment plan | SMS + App | Always |
 | S4 | Payment deferral | SMS + App | Always |
 | S5 | Agent call | Outbound call | Only above the review threshold |

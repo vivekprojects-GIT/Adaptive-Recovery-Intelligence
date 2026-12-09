@@ -1,13 +1,46 @@
 import { Check, X } from "lucide-react";
-import { Fragment, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { api, type DecisionRow } from "../../lib/api";
 import { ago, money, pct } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
-import { Banner, Button, Card, Empty, ErrorState, Field, Modal, Page, PageHeader, Select, Spinner, Table, Td, Th, Tr, inputCls, useAction } from "../../ui/ui";
+import { Banner, Button, Card, Empty, ErrorState, ExpandTr, Field, Modal, Page, PageHeader, Select, Spinner, Table, Th, inputCls, useAction } from "../../ui/ui";
 
 interface Detail { snapshot: Record<string, number | string>; explanation: string }
+
+const Facts = ({ items }: { items: [string, ReactNode][] }) => (
+  <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-4">
+    {items.map(([k, v]) => (
+      <div key={k} className="min-w-0"><dt className="text-2xs text-fg-3">{k}</dt><dd className="truncate text-xs text-fg">{v}</dd></div>
+    ))}
+  </dl>
+);
+
+/** The decision's reasoning and account snapshot, loaded the first time its row is opened. */
+function ReviewDetails({ d, detail, load }: { d: DecisionRow; detail: Detail | undefined; load: (id: string) => void }) {
+  useEffect(() => { if (!detail) load(d.decision_id); }, [d.decision_id, detail, load]);
+  const s = detail?.snapshot;
+  return (
+    <div className="space-y-2.5 pt-1">
+      {detail ? <p className="text-xs leading-5 text-fg">{detail.explanation}</p> : <p className="text-xs text-fg-3">Loading…</p>}
+      <Facts items={[
+        ["Why it waits", d.review_reason ?? "—"],
+        ["Selection probability", pct(d.selection_probability, 0)],
+        ["Card business", d.product],
+        ["Balance", s ? money(Number(s.balance)) : d.balance !== null ? money(d.balance) : "—"],
+        ["Arrears", !s ? "…" : s.arrears == null ? "Not reported" : money(Number(s.arrears))],
+        ["Days past due", s ? String(s.days_past_due) : "…"],
+        ["Missed payments (12 months)", s ? String(s.missed_payments) : "…"],
+        ["Hardship flag", s ? (s.hardship_flag ? "Yes" : "No") : "…"],
+      ]} />
+      <div className="flex flex-wrap gap-4 text-xs">
+        <Link to={`/decisions/${d.decision_id}`} className="font-medium text-primary-500 hover:underline">Open decision audit</Link>
+        <Link to={`/journeys/${d.customer_id}`} className="text-primary-500 hover:underline">Customer journey</Link>
+      </div>
+    </div>
+  );
+}
 
 export default function ReviewQueue() {
   const { refresh } = useSession();
@@ -18,9 +51,12 @@ export default function ReviewQueue() {
   const setCard = (v: string) => { const n = new URLSearchParams(params); v ? n.set("card", v) : n.delete("card"); setParams(n); };
   const [reject, setReject] = useState<DecisionRow | null>(null);
   const [note, setNote] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
   const [detail, setDetail] = useState<Record<string, Detail>>({});
   const { run, busy } = useAction();
+  const load = useCallback(async (id: string) => {
+    const d = await api.get<Detail>(`/decisions/${id}`);
+    setDetail((x) => ({ ...x, [id]: d }));
+  }, []);
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (loading && !data) return <Spinner />;
 
@@ -32,56 +68,40 @@ export default function ReviewQueue() {
         : `${d.decision_id} approved and recorded. Channel delivery is not connected, so no message was sent.`)
       .then((r) => { if (r) { reload(); refresh(); } });
 
-  const toggle = async (id: string) => {
-    setOpen(open === id ? null : id);
-    if (!detail[id]) {
-      const d = await api.get<Detail>(`/decisions/${id}`);
-      setDetail((x) => ({ ...x, [id]: d }));
-    }
-  };
-
   return (
     <>
-      <PageHeader title="Review queue" subtitle="Decisions waiting for a person: large balances and forbearance offers" />
+      <PageHeader title="Review queue" />
       <Page>
         <Banner tone="info" title="Why these wait">
-          A person approves every decision for a balance at or above the review threshold ($10,000, set in Platform configuration), and every payment plan, deferral or hardship referral, because these change what a customer owes or when. Below the threshold, other treatments run automatically. Nothing here is sent until you approve it. Approving re-checks consent, contact limits and any vulnerability flag against the newest data from Nova, then sends it. While channel delivery is not connected, the send is recorded and no message reaches the customer. Rejecting records why and sends nothing.
+          A person approves every decision for a balance of $10,000 or more (the review threshold in Platform configuration) and every payment plan,
+          deferral or hardship referral, because these change what a customer owes or when. Other treatments below the threshold run automatically.
+          Nothing here is sent until it is approved. Approving re-checks consent, contact limits and any vulnerability flag against the latest data
+          from Nova. While channel delivery is not connected, an approved send is recorded but does not reach the customer. Rejecting records your
+          reason and sends nothing.
         </Banner>
         <Card flush title={`${data?.total ?? 0} decisions waiting${card ? ` · ${card}` : ""}`}
           actions={<Select className="w-60" value={card} onChange={setCard}
             options={[{ value: "", label: "All card businesses" },
               ...(data?.products ?? []).map((p) => ({ value: p.product, label: `${p.product} (${p.decisions.toLocaleString()})` }))]} />}>
           <Table>
-            <thead><tr><Th>Decision</Th><Th>Customer</Th><Th align="right">Balance</Th><Th>Strategy</Th><Th>Proposed offer</Th><Th>Why it waits</Th><Th>Waiting</Th><Th align="right">Action</Th></tr></thead>
+            <thead><tr><Th>Decision</Th><Th>Customer</Th><Th align="right">Balance</Th><Th>Strategy</Th><Th>Proposed offer</Th><Th>Waiting</Th><Th align="right">Action</Th></tr></thead>
             <tbody>
               {data?.rows.map((d) => (
-                <Fragment key={d.decision_id}>
-                  <Tr>
-                    <Td><button onClick={() => toggle(d.decision_id)} className="font-mono text-xs font-medium text-primary-500 hover:underline">{d.decision_id}</button></Td>
-                    <Td><Link to={`/journeys/${d.customer_id}`} className="hover:text-primary-500">{d.customer}</Link><span className="block text-2xs text-fg-3">{d.account_number} · {d.product}</span></Td>
-                    <Td align="right">{d.balance !== null ? money(d.balance) : "—"}</Td>
-                    <Td className="text-xs">{d.campaign_id}</Td>
-                    <Td><span className="block font-medium">{d.treatment}</span><span className="block text-2xs text-fg-3">chosen {pct(d.selection_probability, 0)} of the time</span></Td>
-                    <Td className="text-xs text-fg-2">{d.review_reason ?? "—"}</Td>
-                    <Td className="text-xs text-fg-3">{ago(d.decided_at)}</Td>
-                    <Td align="right">
-                      <div className="flex justify-end gap-1.5">
-                        <Button size="sm" variant="primary" icon={<Check className="h-3.5 w-3.5" />} loading={busy === d.decision_id} onClick={() => decide(d, true)}>Approve</Button>
-                        <Button size="sm" variant="secondary" icon={<X className="h-3.5 w-3.5" />} onClick={() => setReject(d)}>Reject</Button>
-                      </div>
-                    </Td>
-                  </Tr>
-                  {open === d.decision_id && detail[d.decision_id] && (
-                    <tr><td colSpan={8} className="border-b border-line bg-surface-sunken px-4 py-3 text-xs leading-5 text-fg-2">
-                      <p>{detail[d.decision_id].explanation}</p>
-                      <p className="mt-1 text-fg-3">
-                        Balance {money(Number(detail[d.decision_id].snapshot.balance))} · {detail[d.decision_id].snapshot.arrears == null ? "arrears not reported" : `arrears ${money(Number(detail[d.decision_id].snapshot.arrears))}`} ·
-                        {" "}{detail[d.decision_id].snapshot.days_past_due} DPD · missed {detail[d.decision_id].snapshot.missed_payments} in 12 months ·
-                        {" "}hardship flag {detail[d.decision_id].snapshot.hardship_flag ? "yes" : "no"} · <Link to={`/decisions/${d.decision_id}`} className="text-primary-500 hover:underline">full audit</Link>
-                      </p>
-                    </td></tr>
-                  )}
-                </Fragment>
+                <ExpandTr key={d.decision_id} cols={7}
+                  cells={[
+                    <span className="font-mono text-xs font-medium">{d.decision_id}</span>,
+                    <><Link to={`/journeys/${d.customer_id}`} onClick={(e) => e.stopPropagation()} className="hover:text-primary-500">{d.customer}</Link>
+                      <span className="block text-2xs text-fg-3">{d.account_number} · {d.product}</span></>,
+                    <span className="num block text-right">{d.balance !== null ? money(d.balance) : "—"}</span>,
+                    <span className="text-xs">{d.campaign_id}</span>,
+                    <><span className="block font-medium">{d.treatment}</span><span className="block text-2xs text-fg-3">{d.review_reason ?? "Needs a person's approval"}</span></>,
+                    <span className="whitespace-nowrap text-xs text-fg-3">{ago(d.decided_at)}</span>,
+                    <div className="flex justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      <Button size="sm" variant="primary" icon={<Check className="h-3.5 w-3.5" />} loading={busy === d.decision_id} onClick={() => decide(d, true)}>Approve</Button>
+                      <Button size="sm" variant="secondary" icon={<X className="h-3.5 w-3.5" />} onClick={() => setReject(d)}>Reject</Button>
+                    </div>,
+                  ]}
+                  details={<ReviewDetails d={d} detail={detail[d.decision_id]} load={load} />} />
               ))}
               {!data?.rows.length && <Empty cols={7}>Nothing is waiting. New plan and deferral offers appear here when a wave runs.</Empty>}
             </tbody>

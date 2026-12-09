@@ -70,7 +70,7 @@ export default function DraftFromBrief() {
               </ul>
             </div>
             <div className="flex gap-2 pt-1">
-              <Button variant="primary" onClick={() => navigate(`/builder/${result.campaign_id}`)}>Review in guided build</Button>
+              <Button variant="primary" onClick={() => navigate(`/builder/${result.campaign_id}`)}>Review and edit</Button>
               <Button variant="ghost" onClick={() => setResult(null)}>Discard view</Button>
             </div>
           </div>

@@ -102,12 +102,13 @@ export interface Me {
   user: { user_id: string; name: string; email: string; role: Role; role_label: string };
   permissions: string[];
   badges: { live_campaigns: number; open_violations: number; pending_review: number;
-    awaiting_approval: number; new_insights: number; pending_placements: number };
+    awaiting_approval: number; new_insights: number; pending_placements: number; treatments_in_review: number };
   agent: { decisions_total: number; shadow_mode: boolean; model_version: string };
 }
 
 export interface Stats {
   decisions: number; treated: number; treated_paid: number; control: number; control_paid: number;
+  recovered_treated?: number; recovered_control?: number;
   recovery_rate: number | null; control_rate: number | null; uplift: number | null;
   uplift_ci: [number, number] | null; significant: boolean; mde: number | null; underpowered: boolean;
   recovered: number; contact_cost: number; contacts: number; cost_per_recovery: number | null;
@@ -243,8 +244,14 @@ export interface Treatment {
   eligibility_rule: string; rules: Rules; cost: number;
   /** Null when the treatment has no track record yet. */
   historical_rate: number | null; historical_n: number;
-  kind: string; status: "Active" | "Retired"; human_review: boolean; version: number; builtin: boolean;
-  updated_by: string | null; updated_at: string | null; material_change?: boolean;
+  kind: string; status: "Draft" | "In review" | "Active" | "Retired"; human_review: boolean; version: number; builtin: boolean;
+  updated_by: string | null; updated_at: string | null; material_change?: boolean; created_by: string | null;
+  /** What waits for an Executive: a new treatment, a change to an active one, or bringing a retired one back. */
+  review: "new" | "change" | "reactivate" | null;
+  pending_change: (Pick<Treatment, "name" | "kind" | "channel" | "offer" | "timing" | "cost" | "human_review" | "rules" | "eligibility_rule">
+    & { changed: string[] }) | null;
+  submitted_by: string | null; submitted_by_id: string | null; submitted_at: string | null;
+  reviewed_by: string | null; reviewed_at: string | null; review_note: string | null; approved_by: string | null;
   usage: { strategies: { campaign_id: string; name: string; status: string }[]; live_strategies: number;
     decisions: number; nudges: number; deletable: boolean };
 }

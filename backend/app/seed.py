@@ -42,7 +42,7 @@ STRATEGIES = [
          offer="Balance-due reminder with a pay-now link.", timing="Day 1",
          eligibility_rule="All contactable customers", cost_per_contact=0.08,
          hist_successes=71, hist_failures=169),
-    dict(code="S2", name="In-app nudge", channel="App push",
+    dict(code="S2", name="In-app notification", channel="App push",
          offer="Personalised push at the customer's usual app time, one tap to pay.", timing="Day 1, preferred hour",
          eligibility_rule="Active mobile-app users", cost_per_contact=0.02,
          hist_successes=60, hist_failures=140),

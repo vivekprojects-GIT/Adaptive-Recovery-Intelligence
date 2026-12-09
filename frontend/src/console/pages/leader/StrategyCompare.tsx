@@ -6,11 +6,12 @@ import { api, type Strategy, type WeekPoint } from "../../lib/api";
 import { money, num, pct, pp } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
 import { BarList, CompareTrend, SERIES, UpliftRow } from "../../ui/charts";
-import { Banner, Button, Card, ErrorState, Page, PageHeader, Select, Spinner, Table, Td, Th, Tr, useAction } from "../../ui/ui";
+import { Banner, Button, Card, ErrorState, Select, Spinner, Table, Td, Th, Tr, useAction } from "../../ui/ui";
 
 type S = Strategy & { weekly: WeekPoint[] };
 
-export default function StrategyCompare() {
+/** Up to three strategies side by side; a tab of Strategy analytics. */
+export function CompareView() {
   const { can } = useSession();
   const all = useApi<Strategy[]>("/strategies?scope=all");
   const [ids, setIds] = useState<string[]>([]);
@@ -36,21 +37,17 @@ export default function StrategyCompare() {
     { label: "Recovery rate (treated)", get: (s) => pct(s.stats?.recovery_rate) },
     { label: "Control rate", get: (s) => pct(s.stats?.control_rate) },
     { label: "Uplift over control", get: (s) => pp(s.stats?.uplift), good: (s) => s === best },
-    { label: "Significant?", get: (s) => (s.stats?.significant ? "Yes" : `No (needs ${pp(s.stats?.mde)})`) },
+    { label: "Significant", get: (s) => (s.stats?.significant ? "Yes" : `No (needs ${pp(s.stats?.mde)})`) },
     { label: "Accounts decided", get: (s) => num(s.stats?.decisions) },
     { label: "Treated / control", get: (s) => `${num(s.stats?.treated)} / ${num(s.stats?.control)}` },
-    { label: "Avg days to pay", get: (s) => (s.stats?.avg_resolution_days ? `${s.stats.avg_resolution_days}d` : "—") },
+    { label: "Average days to pay", get: (s) => (s.stats?.avg_resolution_days ? `${s.stats.avg_resolution_days}d` : "—") },
     { label: "Contact cost per recovery", get: (s) => money(s.stats?.cost_per_recovery) },
     { label: "Escalation rate", get: (s) => pct(s.stats?.escalation_rate) },
     { label: "Recovered", get: (s) => money(s.stats?.recovered) },
   ];
 
   return (
-    <>
-      <PageHeader title="Strategy comparison" subtitle="Compare up to three strategies on what they caused, not just what they recovered"
-        actions={can("export_reports") && <Button variant="primary" icon={<Download className="h-3.5 w-3.5" />} loading={busy === "x"}
-          onClick={() => run("x", () => api.download("/reports/portfolio.csv", "ari-strategies.csv"), "Downloaded.")}>Export report</Button>} />
-      <Page>
+    <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           {data.map((s, i) => (
             <span key={s.campaign_id} className="inline-flex h-7 items-center gap-1.5 rounded-md border border-line-strong bg-surface px-2.5 text-xs">
@@ -61,8 +58,10 @@ export default function StrategyCompare() {
           ))}
           {ids.length < 3 && (
             <Select className="w-64" value="" onChange={(v) => v && setIds([...ids, v])}
-              options={[{ value: "", label: "+ Add strategy" }, ...candidates.filter((s) => !ids.includes(s.campaign_id)).map((s) => ({ value: s.campaign_id, label: `${s.campaign_id} ${s.name}` }))]} />
+              options={[{ value: "", label: "Add strategy" }, ...candidates.filter((s) => !ids.includes(s.campaign_id)).map((s) => ({ value: s.campaign_id, label: `${s.campaign_id} ${s.name}` }))]} />
           )}
+          {can("export_reports") && <span className="ml-auto"><Button icon={<Download className="h-3.5 w-3.5" />} loading={busy === "x"}
+            onClick={() => run("x", () => api.download("/reports/portfolio.csv", "ari-strategies.csv"), "Downloaded.")}>Export report</Button></span>}
         </div>
 
         {best && (
@@ -73,7 +72,7 @@ export default function StrategyCompare() {
           </Banner>
         )}
 
-        <Card title="Performance metrics" flush>
+        <Card flush>
           <Table>
             <thead><tr><Th>Metric</Th>{data.map((s, i) => <Th key={s.campaign_id} align="right"><span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: SERIES[i] }} />{s.campaign_id}</span><span className="block font-normal normal-case tracking-normal text-fg-3">{s.name}</span></Th>)}</tr></thead>
             <tbody>
@@ -88,15 +87,14 @@ export default function StrategyCompare() {
         </Card>
 
         <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr_1fr]">
-          <Card title="Recovery rate trend" subtitle="Treated customers, weekly"><CompareTrend series={data.map((s) => ({ id: s.campaign_id, name: s.name, weekly: s.weekly }))} /></Card>
-          <Card title="Uplift over control" subtitle="Higher is better">
+          <Card title="Recovery rate trend"><CompareTrend series={data.map((s) => ({ id: s.campaign_id, name: s.name, weekly: s.weekly }))} /></Card>
+          <Card title="Uplift over control">
             <BarList rows={data.map((s, i) => ({ label: s.campaign_id, value: Math.max(0, s.stats?.uplift ?? 0), color: SERIES[i], sub: s.stats?.significant ? "significant" : "not significant" }))} format={(v) => pp(v ?? 0)} />
           </Card>
-          <Card title="Contact cost per recovery" subtitle="Lower is better">
+          <Card title="Contact cost per recovery">
             <BarList rows={data.map((s, i) => ({ label: s.campaign_id, value: s.stats?.cost_per_recovery ?? 0, color: SERIES[i] }))} format={(v) => money(v ?? 0)} />
           </Card>
         </div>
-      </Page>
-    </>
+    </div>
   );
 }

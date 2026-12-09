@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowRight, Check, ClipboardCheck, Lightbulb, Plus } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { api, type InsightRow, type Strategy, type WeekPoint } from "../../lib/api";
@@ -70,7 +70,6 @@ export function InsightCard({ i, onDone, compact }: { i: InsightRow; onDone: () 
 }
 
 export default function MyDashboard() {
-  const { me } = useSession();
   const { data, error, loading, reload } = useApi<Data>("/dashboard/strategist");
   const navigate = useNavigate();
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -78,39 +77,31 @@ export default function MyDashboard() {
   const k = data.kpis;
   return (
     <>
-      <PageHeader title="My dashboard" subtitle={`Strategist workspace · ${me?.user.name}`}
+      <PageHeader title="My dashboard"
         actions={<Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => navigate("/builder")}>New strategy</Button>} />
       <Page>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi label="My strategies" value={k.strategies} sub={`${k.live} live`} />
-          <Kpi label="Accounts decided" value={num(k.accounts)} sub="across my strategies" />
+          <Kpi label="Accounts decided" value={num(k.accounts)} />
           <Kpi label="Recovery rate (treated)" metric="payment_rate" value={pct(k.recovery_rate)}
             sub={k.control_rate !== null ? `control ${pct(k.control_rate)} · uplift ${pp(k.uplift)}` : "no control yet"} />
-          <Kpi label="Decisions, last 24h" value={num(k.decisions_24h)} sub="from my strategies" />
+          <Kpi label="Decisions, last 24 hours" value={num(k.decisions_24h)} />
         </div>
 
         {k.pending_review > 0 && (
           <Banner tone="warn" title={`${k.pending_review} offers are waiting for your review`}
             action={<Button size="sm" variant="primary" icon={<ClipboardCheck className="h-3.5 w-3.5" />} onClick={() => navigate("/review")}>Open queue</Button>}>
-            Payment plans, deferrals and hardship referrals are forbearance. They wait for a person before anything is sent.
           </Banner>
         )}
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-4">
             {data.draft && (
-              <div className="rounded-lg border border-line border-l-[3px] border-l-primary-500 bg-surface p-4 shadow-card">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="text-2xs font-medium text-primary-600">
-                      Draft in progress · {data.draft.campaign_id} · step {Math.min(stepsDone(data.draft.steps_completed) + 1, STEPS.length)} of {STEPS.length}
-                    </p>
-                    <p className="mt-1 text-[15px] font-semibold text-fg">{data.draft.name}</p>
-                  </div>
-                  <Button variant="primary" onClick={() => navigate(`/builder/${data.draft!.campaign_id}`)}>Continue <ArrowRight className="h-3.5 w-3.5" /></Button>
-                </div>
-                <div className="mt-3"><Stepper stored={data.draft.steps_completed} /></div>
-              </div>
+              <Card title={`Draft in progress: ${data.draft.name}`}
+                subtitle={`${data.draft.campaign_id} · step ${Math.min(stepsDone(data.draft.steps_completed) + 1, STEPS.length)} of ${STEPS.length}`}
+                actions={<Button size="sm" variant="primary" onClick={() => navigate(`/builder/${data.draft!.campaign_id}`)}>Continue <ArrowRight className="h-3.5 w-3.5" /></Button>}>
+                <Stepper stored={data.draft.steps_completed} />
+              </Card>
             )}
 
             <Card title="My strategies" flush actions={<Link to="/strategies" className="text-xs font-medium text-primary-500 hover:underline">View all</Link>}>
@@ -127,18 +118,17 @@ export default function MyDashboard() {
                       <Td className="text-xs text-fg-3">{ago(s.updated_at)}</Td>
                     </Tr>
                   ))}
-                  {!data.strategies.length && <Empty cols={6}>No strategies yet. Build one in the Strategy builder.</Empty>}
+                  {!data.strategies.length && <Empty cols={6}>No strategies yet.</Empty>}
                 </tbody>
               </Table>
             </Card>
 
-            <Card title="Treated vs control, by week" subtitle="Across my strategies. The gap between the lines is what the strategies caused.">
+            <Card title="Treated vs control by week">
               <RateVsControl data={data.weekly} />
             </Card>
           </div>
 
-          <Card title={<span className="flex items-center gap-1.5"><Lightbulb className="h-4 w-4 text-fg-3" />Leadership insights</span>}
-            subtitle="From the Strategy workbench, sent by your executive">
+          <Card title="Insights from your executive">
             <div className="space-y-2.5">
               {data.insights.map((i) => <InsightCard key={i.insight_id} i={i} onDone={reload} />)}
               {!data.insights.length && <p className="py-6 text-center text-xs text-fg-3">No insights yet.</p>}

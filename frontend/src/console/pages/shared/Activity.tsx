@@ -1,52 +1,48 @@
-import clsx from "clsx";
-import { CircleDollarSign, Send, Split } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 
-import { ago } from "../../lib/format";
+import { ago, dateTime } from "../../lib/format";
 import { useApi } from "../../lib/session";
-import { Card, ErrorState, Page, PageHeader, Pills, Spinner, StatusChip } from "../../ui/ui";
+import { Card, Empty, ErrorState, Select, Spinner, StatusChip, Table, Td, Th, Tr } from "../../ui/ui";
 
 interface Item { at: string; kind: "decision" | "nudge" | "payment"; id: string; campaign_id: string; title: string; detail: string; status: string }
 
-export default function Activity() {
+const KIND: Record<Item["kind"], string> = { decision: "Decision", nudge: "Message", payment: "Payment" };
+
+/** Decisions, messages and payments as one feed; a tab of Decisions. */
+export function ActivityFeed() {
   const { data, error, loading, reload } = useApi<{ items: Item[] }>("/activity?limit=80");
   const [kind, setKind] = useState("all");
+  const navigate = useNavigate();
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (loading || !data) return <Spinner />;
   const items = data.items.filter((i) => kind === "all" || i.kind === kind);
-  const Icon = { decision: Split, nudge: Send, payment: CircleDollarSign };
-  const tone = { decision: "text-fg-2", nudge: "text-fg-2", payment: "text-good" };
   const href = (i: Item) => i.kind === "nudge" ? `/nudges/${i.id}` : `/decisions/${i.id}`;
   return (
     <>
-      <PageHeader title="Activity" subtitle="A live feed of what the engine decided, sent and recovered" />
-      <Page>
-        <Pills value={kind} onChange={setKind} options={[{ id: "all", label: "Everything" }, { id: "decision", label: "Decisions" }, { id: "nudge", label: "Messages" }, { id: "payment", label: "Payments" }]} />
         <Card flush>
-          <ul className="divide-y divide-line">
-            {items.map((i, n) => {
-              const I = Icon[i.kind];
-              return (
-                <li key={`${i.id}-${n}`}>
-                  <Link to={href(i)} className="flex items-start gap-3 px-4 py-3 hover:bg-surface-hover">
-                    <span className={clsx("flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface-sunken", tone[i.kind])}><I className="h-4 w-4" /></span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-[13px] font-medium">{i.title}</p>
-                        <StatusChip status={i.status} />
-                        <span className="font-mono text-2xs text-fg-3">{i.campaign_id} · {i.id}</span>
-                      </div>
-                      <p className="mt-0.5 truncate text-xs text-fg-2">{i.detail}</p>
-                    </div>
-                    <span className="shrink-0 text-2xs text-fg-3">{ago(i.at)}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+            <Select className="w-44 [&_select]:h-8" value={kind} onChange={setKind} options={[{ value: "all", label: "All types" },
+              { value: "decision", label: "Decisions" }, { value: "nudge", label: "Messages" }, { value: "payment", label: "Payments" }]} />
+          </div>
+          <Table>
+            <thead><tr><Th w="90px">When</Th><Th>Type</Th><Th>Item</Th><Th>Strategy</Th><Th>Reference</Th><Th>Status</Th></tr></thead>
+            <tbody>
+              {items.map((i, n) => (
+                <Tr key={`${i.id}-${n}`} onClick={() => navigate(href(i))}>
+                  <Td className="whitespace-nowrap text-xs text-fg-3"><span title={dateTime(i.at)}>{ago(i.at)}</span></Td>
+                  <Td className={i.kind === "payment" ? "whitespace-nowrap text-xs text-good" : "whitespace-nowrap text-xs text-fg-2"}>{KIND[i.kind]}</Td>
+                  <Td className="max-w-[360px]"><span className="block font-medium">{i.title}</span>
+                    <span className="block truncate text-xs text-fg-2" title={i.detail}>{i.detail}</span></Td>
+                  <Td mono className="whitespace-nowrap text-fg-2">{i.campaign_id}</Td>
+                  <Td mono className="whitespace-nowrap text-fg-3">{i.id}</Td>
+                  <Td className="whitespace-nowrap"><StatusChip status={i.status} /></Td>
+                </Tr>
+              ))}
+              {!items.length && <Empty cols={6}>No activity yet.</Empty>}
+            </tbody>
+          </Table>
         </Card>
-      </Page>
     </>
   );
 }

@@ -131,15 +131,14 @@ const ordinal = (n: number) => {
 export function StrategyFlow({ flows }: { flows: Flow[] }) {
   if (!flows.length) return null;
   return (
-    <Card title="Strategy flow"
-      subtitle="Each decision from start to finish, and how its result changed the treatment's score in the strategy">
+    <Card title="Strategy flow">
       <div className="divide-y divide-line">
         {flows.map((f) => <FlowRow key={f.decision_id} f={f} />)}
       </div>
       <p className="mt-4 border-t border-line pt-3 text-2xs leading-4 text-fg-3">
         A treatment's score in a strategy starts from its playbook track record and adds every learned result:
         reward 1 when the customer pays within the window, 0 when they do not. Each decision draws from these
-        scores, adjusted for the customer's fit, so a payment makes that treatment more likely to be chosen next time.
+        scores, adjusted for customer fit, so a payment makes that treatment more likely next time.
       </p>
     </Card>
   );

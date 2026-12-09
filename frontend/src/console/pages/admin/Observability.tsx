@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { dateTime, num } from "../../lib/format";
 import { useApi } from "../../lib/session";
 import {
-  Card, Chip, ErrorState, Kpi, Page, PageHeader, Spinner, Table, Tabs, Td, Th, Tr, inputCls,
+  Card, Chip, Empty, ErrorState, Kpi, Page, PageHeader, Spinner, Table, Tabs, Td, Th, Tr, inputCls,
 } from "../../ui/ui";
 
 type Tab = "traces" | "metrics" | "events" | "logs";
@@ -76,10 +76,10 @@ export default function Observability() {
 
   return (
     <>
-      <PageHeader title="Observability" subtitle="OpenTelemetry traces, metrics, events and logs from the decision engine" />
+      <PageHeader title="Observability" />
       <Page>
         {s && (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             <Kpi label="Traces held" value={num(s.traces)} sub={`${num(s.spans)} spans`} />
             <Kpi label="Decisions traced" value={num(s.decisions_traced)} sub="one trace each, with every stage" />
             <Kpi label="Decision time (p95)" value={ms(s.decision_p95_ms)} sub="router, rules, scoring and review" />
@@ -94,7 +94,7 @@ export default function Observability() {
         {tab === "traces" && (
           <>
             {trace && <TraceView id={trace} onClose={() => setTrace(null)} />}
-            <Card flush title="Traces" subtitle="Newest first. A decision trace shows the Propensity Router, the rules, Thompson sampling, the review gate and the send."
+            <Card flush
               actions={<div className="flex items-center gap-2">
                 <div className="relative w-64">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-3" />
@@ -115,7 +115,7 @@ export default function Observability() {
                       <Td>{t.error ? <Chip tone="bad">Error</Chip> : <span className="text-xs text-fg-2">{t.status_code ?? "OK"}</span>}</Td>
                     </Tr>
                   ))}
-                  {traces.data && !traces.data.traces.length && <tr><td colSpan={6} className="px-4 py-6 text-center text-sm text-fg-3">No traces match.</td></tr>}
+                  {traces.data && !traces.data.traces.length && <Empty cols={6}>No traces match.</Empty>}
                 </tbody>
               </Table>
             </Card>
@@ -123,7 +123,7 @@ export default function Observability() {
         )}
 
         {tab === "metrics" && (
-          <Card flush title="Metrics" subtitle="Counters and histograms since the service started, by attribute set">
+          <Card flush>
             <Table>
               <thead><tr><Th>Metric</Th><Th>Attributes</Th><Th align="right">Value</Th></tr></thead>
               <tbody>
@@ -140,7 +140,7 @@ export default function Observability() {
         )}
 
         {tab === "events" && (
-          <Card flush title="Events" subtitle={`Span events, newest first: rules that blocked a treatment, decisions sent to review, held contacts. ${num(events.data?.total)} held.`}>
+          <Card flush>
             <Table>
               <thead><tr><Th>Time</Th><Th>Event</Th><Th>Details</Th><Th>In span</Th><Th>Trace</Th></tr></thead>
               <tbody>
@@ -159,7 +159,7 @@ export default function Observability() {
         )}
 
         {tab === "logs" && (
-          <Card flush title="Logs" subtitle={`Log records, newest first, each linked to the trace it was written in. ${num(logs.data?.total)} held.`}>
+          <Card flush>
             <Table>
               <thead><tr><Th>Time</Th><Th>Level</Th><Th>Message</Th><Th>Trace</Th></tr></thead>
               <tbody>

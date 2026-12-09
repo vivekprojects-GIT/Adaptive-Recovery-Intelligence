@@ -92,16 +92,26 @@ with TestClient(app) as api:
         "name": "In-app instalment plan", "kind": "Arrangement", "channel": "App push",
         "offer": "Spread the arrears over 4 months in the app, no fee.", "timing": "Day 2", "cost": 0.5,
         "human_review": False, "rules": {}}), "create S7")
-    check(s7["code"] == "S7" and s7["historical_n"] == 0 and s7["status"] == "Active",
-          "new treatment takes the next code (S7), starts with no history and active")
+    check(s7["code"] == "S7" and s7["historical_n"] == 0 and s7["status"] == "In review" and s7["review"] == "new",
+          "new treatment takes the next code (S7), starts with no history and waits for approval")
+    r = api.post("/console/treatments/S7/review", headers=JAMES, json={"decision": "decline"})
+    check(r.status_code == 409, "declining needs a reason (409)")
+    r = api.post("/console/treatments/S7/review", headers=MAYA, json={"decision": "approve"})
+    check(r.status_code == 403, "the analyst cannot approve treatments (403)")
+    s7 = ok(api.post("/console/treatments/S7/review", headers=JAMES, json={"decision": "approve"}), "approve S7")
+    check(s7["status"] == "Active" and s7["approved_by"] == "Jordan Whitcomb", "an Executive approves it: Active")
     s8 = ok(api.post("/console/treatments", headers=MAYA, json={
         "name": "Courtesy call", "kind": "Outreach", "channel": "Outbound call",
         "offer": "A named agent calls to agree a payment date.", "timing": "Day 4", "cost": 3.5,
-        "rules": {"max_dpd": 70}}), "create S8")
+        "rules": {"max_dpd": 70}, "submit": False}), "draft S8")
+    check(s8["status"] == "Draft" and not s8["review"], "saving without submitting keeps a draft")
     check("70 days past due" in s8["eligibility_rule"], f"rules become readable text: '{s8['eligibility_rule']}'")
+    ok(api.post("/console/treatments/S8/submit", headers=MAYA), "submit S8")
+    s8 = ok(api.post("/console/treatments/S8/review", headers=JAMES, json={"decision": "approve"}), "approve S8")
+    check(s8["status"] == "Active", "a submitted draft is approved")
     r = api.post("/console/treatments", headers=MAYA, json={**s8, "kind": "Bogus"})
     check(r.status_code == 400, "an unknown kind is refused (400)")
-    r = api.post("/console/treatments", headers={"X-User-Id": "u-james"}, json={**s8, "name": "Leader try"})
+    r = api.post("/console/treatments", headers=JAMES, json={**s8, "name": "Leader try"})
     check(r.status_code == 403, "a role without 'Manage Treatment Playbook' is refused (403)")
     prev = ok(api.post("/console/treatments/preview", headers=MAYA, json={"rules": {"requires_app_user": True}}),
               "preview")
@@ -111,18 +121,33 @@ with TestClient(app) as api:
         "name": "Throwaway letter", "kind": "Reminder", "channel": "Letter", "offer": "A reminder letter.",
         "cost": 0.6, "rules": {"max_missed_payments": 0}}), "create S9")
     check(tmp["rules"].get("max_missed_payments") == 0, "a zero-valued rule (no missed payments) is kept")
-    edited = ok(api.put(f"/console/treatments/{tmp['code']}", headers=MAYA, json={
-        **{k: tmp[k] for k in ("name", "kind", "channel", "offer", "timing", "human_review")},
-        "cost": tmp["cost"], "rules": {"max_missed_payments": 1}}), "edit S9")
-    check(edited["version"] == 2 and edited["material_change"], "changing a rule is material: version 1 -> 2")
+    ok(api.post(f"/console/treatments/{tmp['code']}/review", headers=JAMES, json={"decision": "approve"}), "approve S9")
+    fields = {k: tmp[k] for k in ("name", "kind", "channel", "offer", "timing", "human_review")}
+    proposed = ok(api.put(f"/console/treatments/{tmp['code']}", headers=MAYA, json={
+        **fields, "cost": tmp["cost"], "rules": {"max_missed_payments": 1}}), "propose change to S9")
+    check(proposed["review"] == "change" and proposed["rules"].get("max_missed_payments") == 0
+          and proposed["pending_change"]["changed"] == ["rules"],
+          "a change to an approved treatment waits for approval; the live rule is unchanged")
+    edited = ok(api.post(f"/console/treatments/{tmp['code']}/review", headers=JAMES,
+                         json={"decision": "approve"}), "approve change")
+    check(edited["version"] == 2 and edited["material_change"] and edited["rules"]["max_missed_payments"] == 1,
+          "once approved, the rule change applies: version 1 -> 2")
     retired = ok(api.post(f"/console/treatments/{tmp['code']}/retire", headers=MAYA), "retire")
-    check(retired["status"] == "Retired", "retire sets status Retired")
-    back = ok(api.post(f"/console/treatments/{tmp['code']}/activate", headers=MAYA), "activate")
-    check(back["status"] == "Active", "reactivate sets status Active")
+    check(retired["status"] == "Retired", "retire takes effect at once")
+    back = ok(api.post(f"/console/treatments/{tmp['code']}/activate", headers=MAYA), "ask to reactivate")
+    check(back["status"] == "Retired" and back["review"] == "reactivate", "reactivation waits for approval")
+    back = ok(api.post(f"/console/treatments/{tmp['code']}/review", headers=JAMES,
+                       json={"decision": "approve"}), "approve reactivation")
+    check(back["status"] == "Active", "approved reactivation sets status Active")
     r = api.delete(f"/console/treatments/{tmp['code']}", headers=MAYA)
-    check(r.status_code == 200, "an unused treatment can be deleted")
+    check(r.status_code == 409, "an approved treatment cannot be deleted (409) - retire instead")
+    d = ok(api.post("/console/treatments", headers=MAYA, json={
+        "name": "Draft letter", "kind": "Reminder", "channel": "Letter", "offer": "A reminder letter.",
+        "cost": 0.6, "submit": False}), "draft for deletion")
+    r = api.delete(f"/console/treatments/{d['code']}", headers=MAYA)
+    check(r.status_code == 200, "an unapproved draft can be deleted")
     codes = [t["code"] for t in ok(api.get("/console/treatments", headers=MAYA), "list")]
-    check(tmp["code"] not in codes, "deleted treatment is gone from the playbook")
+    check(d["code"] not in codes, "deleted draft is gone from the playbook")
     r = api.delete("/console/treatments/S1", headers=MAYA)
     check(r.status_code == 409, "a treatment used by strategies cannot be deleted (409) - retire instead")
 

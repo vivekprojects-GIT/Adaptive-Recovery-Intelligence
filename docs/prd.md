@@ -106,7 +106,7 @@ named. **Partly** and **Not yet** are explained in the row.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| FR-12 | Let an analyst build a strategy: audience, allowed treatments, control share, wave size; from a suggestion, the library, a guided build or a brief | Built |
+| FR-12 | Let an analyst build a strategy: audience, allowed treatments, control share, wave size; from a suggestion, the library, a custom build or a brief | Built |
 | FR-13 | Require approval by someone other than the author before a strategy can launch; a returned strategy carries the reason | Built (`verify_governance.py`) |
 | FR-14 | Never edit a strategy that has run: an edit creates the next version as a draft; the old version keeps running until the new one launches, then is archived | Built (`verify_thompson.py`) |
 | FR-15 | Keep a randomised control group per strategy version | Built |

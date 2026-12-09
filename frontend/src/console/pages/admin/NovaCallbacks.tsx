@@ -7,7 +7,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
 import { ago, num } from "../../lib/format";
 import { useApi } from "../../lib/session";
-import { Button, Card, Chip, Empty, ErrorState, Spinner, Table, Td, Th, Tr, useAction, useToast } from "../../ui/ui";
+import { Button, Card, Chip, Empty, ErrorState, ExpandTr, Spinner, Stat, StatusChip, Table, Td, Th, Tr, useAction, useToast } from "../../ui/ui";
 
 interface Status {
   url: string | null; secret_source: string; events: number; by_status: Record<string, number>; max_attempts: number;
@@ -20,9 +20,8 @@ const STATUS_LABEL: Record<string, string> = {
 };
 
 function EventStatus({ s }: { s: string }) {
-  if (s === "failed") return <Chip tone="bad">Failed</Chip>;
   if (s === "not_configured") return <Chip tone="warn">Waiting for a URL</Chip>;
-  return <span className="text-xs text-fg-2">{STATUS_LABEL[s] ?? s}</span>;
+  return <StatusChip status={STATUS_LABEL[s] ?? s} />;
 }
 
 export function NovaCallbacks() {
@@ -45,7 +44,7 @@ export function NovaCallbacks() {
 
   return (
     <Card title="Nova callbacks"
-      subtitle="When a person approves, rejects, cancels or overrides a decision Nova asked for, CARE posts a signed event so Nova can carry out or stop the treatment. Nova can also read the same events with the MCP tool get_decision_updates."
+
       actions={<Button size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={busy === "retry"} disabled={!failed || !data.url}
         onClick={() => run("retry", () => api.post<{ delivered: number; failed: number }>("/admin/callbacks/retry"),
           (r) => `${r.delivered} delivered, ${r.failed} failed.`).then(() => reload())}>Retry undelivered</Button>}>
@@ -75,12 +74,9 @@ export function NovaCallbacks() {
             <p className="mt-1 text-2xs leading-4 text-fg-3">Each POST carries X-ARI-Signature: sha256=HMAC of the raw body with this secret, plus X-ARI-Event and X-ARI-Event-Id.</p>
           </div>
         </dl>
-        <div className="grid grid-cols-2 gap-3 self-start sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 self-start sm:grid-cols-4">
           {(["delivered", "pending", "failed", "not_configured"] as const).map((k) => (
-            <div key={k} className="rounded-md bg-surface-sunken p-3">
-              <p className="text-2xs text-fg-3">{STATUS_LABEL[k]}</p>
-              <p className="num text-lg font-semibold">{num(data.by_status[k] ?? 0)}</p>
-            </div>
+            <Stat key={k} label={STATUS_LABEL[k]} value={num(data.by_status[k] ?? 0)} />
           ))}
         </div>
       </div>
@@ -88,16 +84,26 @@ export function NovaCallbacks() {
         <Table>
           <thead><tr><Th>Event</Th><Th>Decision</Th><Th>Nova account</Th><Th>Status</Th><Th align="right">Attempts</Th><Th>When</Th></tr></thead>
           <tbody>
-            {data.recent.map((e) => (
-              <Tr key={e.event_id}>
-                <Td><span className="font-mono text-xs">{e.event}</span><span className="block text-2xs text-fg-3">#{e.event_id}</span></Td>
-                <Td><Link to={`/decisions/${e.decision_id}`} className="font-mono text-xs text-primary-500 hover:underline">{e.decision_id}</Link></Td>
-                <Td mono>{e.account_id ?? "—"}</Td>
-                <Td><EventStatus s={e.status} />{e.last_error && <span className="mt-0.5 block max-w-[280px] truncate text-2xs text-fg-3" title={e.last_error}>{e.last_error}</span>}</Td>
-                <Td align="right">{e.attempts} / {data.max_attempts}</Td>
-                <Td className="text-xs text-fg-2">{e.delivered_at ? `Delivered ${ago(e.delivered_at)}` : `Raised ${ago(e.created_at)}`}</Td>
-              </Tr>
-            ))}
+            {data.recent.map((e) => {
+              const event = <span><span className="font-mono text-xs">{e.event}</span><span className="block text-2xs text-fg-3">#{e.event_id}</span></span>;
+              const rest = [
+                <Link key="d" onClick={(ev) => ev.stopPropagation()} to={`/decisions/${e.decision_id}`} className="font-mono text-xs text-primary-500 hover:underline">{e.decision_id}</Link>,
+                <span key="a" className="font-mono text-xs">{e.account_id ?? "—"}</span>,
+                <EventStatus key="s" s={e.status} />,
+                <span key="n" className="num block text-right">{e.attempts} / {data.max_attempts}</span>,
+                <span key="w" className="text-xs text-fg-2">{e.delivered_at ? `Delivered ${ago(e.delivered_at)}` : `Raised ${ago(e.created_at)}`}</span>,
+              ];
+              if (e.last_error) {
+                return <ExpandTr key={e.event_id} cols={6} cells={[event, ...rest]}
+                  details={<p className="break-all font-mono text-2xs text-fg-2"><span className="font-sans font-medium text-fg">Last error</span> · {e.last_error}</p>} />;
+              }
+              return (
+                <Tr key={e.event_id}>
+                  <Td><span className="flex items-center gap-1.5"><span className="w-3.5 shrink-0" aria-hidden />{event}</span></Td>
+                  {rest.map((c, i) => <Td key={i}>{c}</Td>)}
+                </Tr>
+              );
+            })}
             {!data.recent.length && <Empty cols={6}>No reviewer has changed a decision Nova asked for yet.</Empty>}
           </tbody>
         </Table>

@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 
-import { Badge } from "@/components/ui/badge";
 import { Button as UiButton } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs as UiTabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -22,7 +21,7 @@ export function PageHeader({
   crumbs?: { label: string; to?: string }[]; meta?: ReactNode;
 }) {
   return (
-    <div className="border-b border-line bg-surface px-6 pb-4 pt-4">
+    <div className="border-b border-line bg-surface px-6 py-3">
       {crumbs && (
         <nav className="mb-1.5 flex items-center gap-1 text-xs text-fg-3">
           {crumbs.map((c, i) => (
@@ -36,7 +35,7 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[20px] font-medium leading-7 tracking-tight text-fg">{title}</h1>
+          <h1 className="text-lg font-semibold leading-7 text-fg">{title}</h1>
           {subtitle && <p className="mt-0.5 max-w-3xl text-sm text-fg-2">{subtitle}</p>}
           {meta && <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">{meta}</div>}
         </div>
@@ -57,9 +56,9 @@ export function Card({
   className?: string; flush?: boolean; footer?: ReactNode;
 }) {
   return (
-    <section className={clsx("rounded-lg border border-line bg-surface shadow-card", className)}>
+    <section className={clsx("rounded-lg border border-line bg-surface", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-2.5">
           <div className="min-w-0">
             {title && <h2 className="text-sm font-semibold text-fg">{title}</h2>}
             {subtitle && <p className="mt-0.5 text-xs leading-4 text-fg-3">{subtitle}</p>}
@@ -81,6 +80,10 @@ export type Tone = "neutral" | "good" | "warn" | "serious" | "bad" | "info" | "p
  *  everything else is ordinary text, so the exceptions stand out. */
 const ATTENTION: Tone[] = ["warn", "serious", "bad"];
 
+const DOT: Record<Tone, string> = {
+  good: "bg-good", info: "bg-info", primary: "bg-info", neutral: "bg-fg-3/50", warn: "bg-warn", serious: "bg-serious", bad: "bg-bad",
+};
+
 export function Chip({ children, tone = "neutral", icon, className, title }: {
   children: ReactNode; tone?: Tone; icon?: ReactNode; className?: string; title?: string;
 }) {
@@ -91,9 +94,14 @@ export function Chip({ children, tone = "neutral", icon, className, title }: {
       </span>
     );
   }
-  const variant = ({ warn: "warning", serious: "serious", bad: "destructive" } as const)[tone as "warn" | "serious" | "bad"];
-  return <Badge variant={variant} title={title} className={className}>{icon}{children}</Badge>;
+  return (
+    <span title={title} className={clsx("inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium", TEXT[tone], className)}>
+      {icon ?? <span aria-hidden className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", DOT[tone])} />}{children}
+    </span>
+  );
 }
+
+const TEXT: Partial<Record<Tone, string>> = { warn: "text-warn", serious: "text-serious", bad: "text-bad" };
 
 const STATUS_TONE: Record<string, Tone> = {
   Live: "good", Active: "good", Approved: "info", "In review": "warn", Draft: "neutral",
@@ -112,7 +120,12 @@ export const StatusChip = ({ status, label }: { status: string | null | undefine
   if (!status) return <span className="text-fg-3">—</span>;
   const tone = STATUS_TONE[status] ?? "neutral";
   const text = label ?? status;
-  return <Chip tone={tone}>{text.charAt(0).toUpperCase() + text.slice(1)}</Chip>;
+  const shown = text.charAt(0).toUpperCase() + text.slice(1);
+  return (
+    <span className={clsx("inline-flex items-center gap-1.5 whitespace-nowrap text-xs", ATTENTION.includes(tone) ? clsx("font-medium", TEXT[tone]) : "text-fg")}>
+      <span aria-hidden className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", DOT[tone])} />{shown}
+    </span>
+  );
 };
 
 /* =============================================================== buttons */
@@ -192,14 +205,14 @@ export function Table({ children, maxHeight }: { children: ReactNode; maxHeight?
 
 export const Th = ({ children, align = "left", w }: { children?: ReactNode; align?: "left" | "right" | "center"; w?: string }) => (
   <th style={w ? { width: w } : undefined} className={clsx(
-    "border-b border-line bg-surface-sunken px-3 py-2 text-xs font-medium text-fg-2",
+    "whitespace-nowrap border-b border-line bg-surface-sunken px-3 py-1.5 text-xs font-medium text-fg-2",
     align === "right" ? "text-right" : align === "center" ? "text-center" : "text-left")}>{children}</th>
 );
 
 export const Td = ({ children, align = "left", className, mono }: {
   children?: ReactNode; align?: "left" | "right" | "center"; className?: string; mono?: boolean;
 }) => (
-  <td className={clsx("border-b border-line px-3 py-2.5 align-middle text-fg",
+  <td className={clsx("border-b border-line px-3 py-1.5 align-middle text-fg",
     align === "right" && "num text-right", align === "center" && "text-center",
     mono && "font-mono text-xs", className)}>{children}</td>
 );
@@ -208,8 +221,33 @@ export const Tr = ({ children, onClick, className }: { children: ReactNode; onCl
   <tr onClick={onClick} className={clsx(onClick && "cursor-pointer hover:bg-primary-50/40", className)}>{children}</tr>
 );
 
+/** A table row that opens a details row underneath it. The first cell carries the toggle. */
+export function ExpandTr({ cells, details, cols, defaultOpen }: { cells: ReactNode[]; details: ReactNode; cols: number; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  return (
+    <>
+      <tr onClick={() => setOpen((o) => !o)} aria-expanded={open} className={clsx("cursor-pointer hover:bg-surface-hover", open && "bg-surface-hover")}>
+        {cells.map((c, i) => (
+          <td key={i} className={clsx("px-3 py-1.5 align-middle text-fg", open ? "border-b-0" : "border-b border-line")}>
+            {i === 0 ? (
+              <span className="flex items-center gap-1.5 whitespace-nowrap">
+                <ChevronRight className={clsx("h-3.5 w-3.5 shrink-0 text-fg-3 transition-transform", open && "rotate-90")} />{c}
+              </span>
+            ) : c}
+          </td>
+        ))}
+      </tr>
+      {open && (
+        <tr className="bg-surface-hover">
+          <td colSpan={cols} className="border-b border-line px-3 pb-3 pl-8 pt-0 text-[13px] text-fg-2">{details}</td>
+        </tr>
+      )}
+    </>
+  );
+}
+
 export const Empty = ({ cols, children }: { cols: number; children: ReactNode }) => (
-  <tr><td colSpan={cols} className="px-3 py-12 text-center text-sm text-fg-3">{children}</td></tr>
+  <tr><td colSpan={cols} className="px-3 py-8 text-center text-sm text-fg-3">{children}</td></tr>
 );
 
 export function Pager({ page, pageSize, total, onPage }: { page: number; pageSize: number; total: number; onPage: (p: number) => void }) {
@@ -217,7 +255,7 @@ export function Pager({ page, pageSize, total, onPage }: { page: number; pageSiz
   return (
     <div className="flex items-center justify-between border-t border-line px-4 py-2.5">
       <span className="text-xs text-fg-3">
-        Showing <span className="num font-medium text-fg">{total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)}</span> of <span className="num font-medium text-fg">{total}</span>
+        Showing <span className="num font-medium text-fg">{total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, total)}</span> of <span className="num font-medium text-fg">{total.toLocaleString()}</span>
       </span>
       <div className="flex items-center gap-1">
         <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)} icon={<ChevronLeft className="h-3.5 w-3.5" />} />
@@ -266,7 +304,7 @@ export function Kpi({
   metric?: string;
 }) {
   return (
-    <div className="rounded-lg border border-line bg-surface p-4 shadow-card">
+    <div className="rounded-lg border border-line bg-surface px-3.5 py-3">
       <div className="flex items-start justify-between gap-2">
         <p className="flex items-center gap-1 text-xs font-medium text-fg-2">{label}{metric && <MetricInfo metric={metric} />}</p>
         {delta && (
@@ -276,7 +314,7 @@ export function Kpi({
         )}
         {!delta && icon}
       </div>
-      <p className={clsx("num mt-1.5 text-[26px] font-semibold leading-8 tracking-tight", {
+      <p className={clsx("num mt-1 text-[22px] font-semibold leading-7", {
         neutral: "text-fg", good: "text-good", warn: "text-warn", bad: "text-bad", primary: "text-primary-500",
       }[tone])}>{value}</p>
       {progress !== undefined && progress !== null && (
@@ -473,12 +511,11 @@ export function CheckCard({ checked, onChange, title, sub, right }: {
 
 /* ================================================================= misc */
 
-export function Avatar({ name, size = "md", tone = 0 }: { name: string; size?: "sm" | "md"; tone?: number }) {
-  const palettes = ["bg-primary-100 text-primary-700", "bg-good-bg text-good", "bg-ai-100 text-ai-600", "bg-warn-bg text-warn", "bg-info-bg text-info", "bg-serious-bg text-serious"];
-  const idx = tone || [...name].reduce((s, c) => s + c.charCodeAt(0), 0);
+/** Initials in a neutral circle. One colour for everyone: colour is kept for states. */
+export function Avatar({ name, size = "md" }: { name: string; size?: "sm" | "md"; tone?: number }) {
   return (
-    <span className={clsx("inline-flex shrink-0 items-center justify-center rounded-full font-semibold",
-      size === "sm" ? "h-6 w-6 text-2xs" : "h-8 w-8 text-xs", palettes[idx % palettes.length])}>{initials(name)}</span>
+    <span className={clsx("inline-flex shrink-0 items-center justify-center rounded-full bg-surface-hover font-medium text-fg-2",
+      size === "sm" ? "h-6 w-6 text-2xs" : "h-8 w-8 text-xs")}>{initials(name)}</span>
   );
 }
 

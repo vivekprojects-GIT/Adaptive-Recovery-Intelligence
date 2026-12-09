@@ -28,7 +28,8 @@ PERMISSIONS: list[tuple[str, str, str, str]] = [
     ("launch_strategy", "Launch strategies", "Activate an approved strategy against customer accounts", "Strategy management"),
     ("pause_archive_strategy", "Pause or archive strategies", "Pause or retire a running strategy", "Strategy management"),
     ("approve_strategy", "Approve strategies", "Approve a submitted strategy (cannot approve your own)", "Strategy management"),
-    ("manage_treatments", "Manage the treatment playbook", "Add, edit, retire and delete treatments and their eligibility rules", "Strategy management"),
+    ("manage_treatments", "Manage the treatment playbook", "Draft treatments and changes for approval, and retire treatments", "Strategy management"),
+    ("approve_treatments", "Approve treatments", "Approve new treatments and changes to them (cannot approve your own)", "Strategy management"),
     ("view_kpi_dashboard", "View the KPI dashboard", "Access portfolio and performance KPIs", "Analytics and reporting"),
     ("export_reports", "Export reports", "Download performance and audit reports", "Analytics and reporting"),
     ("compare_strategies", "Compare strategies", "Access A/B comparison views", "Analytics and reporting"),
@@ -56,7 +57,7 @@ DEFAULT_GRANTS: dict[str, set[str]] = {
         "view_ai_decisions", "override_decisions",
     },
     "leader": {
-        "approve_strategy", "approve_placements", "pause_archive_strategy", "view_kpi_dashboard", "export_reports",
+        "approve_strategy", "approve_treatments", "approve_placements", "pause_archive_strategy", "view_kpi_dashboard", "export_reports",
         "compare_strategies", "view_customer_list", "view_ai_decisions", "view_compliance",
         "resolve_violations", "use_ai_workbench",
     },

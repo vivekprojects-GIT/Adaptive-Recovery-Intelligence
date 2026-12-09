@@ -12,7 +12,9 @@ each one comes with the formula that produced it so a reader can check it.
   Cost per recovery contact cost / paying accounts
 
 The Propensity Router's validation share is left out: it scores the router,
-not the strategies.
+not the strategies. So are second tries: one is decided only for a customer the
+first contact missed, so it has no matching control group. Experiment means first
+contacts, the same groups a strategy's own result uses (analytics.stats_from_rows).
 """
 from __future__ import annotations
 
@@ -84,8 +86,10 @@ def _rows(db: Session, campaign_ids: list[str] | None) -> list[tuple[Decision, O
          .filter(Decision.group.in_(["Treatment", "Control"]), Decision.validation.is_(False)))
     if campaign_ids is not None:
         q = q.filter(Decision.campaign_id.in_(campaign_ids))
-    # A treated account whose message never reached them says nothing about the treatment.
-    return [(d, o) for d, o in q.all() if d.group == "Control" or o.reward is not None]
+    # A treated account whose message never reached them says nothing about the treatment,
+    # and a second try has no control group to compare with.
+    return [(d, o) for d, o in q.all()
+            if d.group == "Control" or (o.reward is not None and d.origin != "next_try")]
 
 
 def _costs(db: Session, campaign_ids: list[str] | None) -> tuple[dict[str, float], dict[str, float]]:

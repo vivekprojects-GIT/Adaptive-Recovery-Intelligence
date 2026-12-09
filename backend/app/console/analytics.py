@@ -93,6 +93,10 @@ def stats_from_rows(db: Session, rows, nudges: list[Nudge] | None = None) -> dic
     mde = _mde(c_rate if c_rate else 0.3, min(len(treated), len(control))) if control else None
     delivered = [n for n in (nudges or []) if n.status in ("Delivered", "Opened", "Clicked")]
     cost = sum(costs.get(n.treatment_code, 0) for n in delivered)
+    # Cost per recovery compares like with like: what the first contacts cost, over
+    # the first contacts that paid (performance.comparison computes it the same way).
+    first_ids = {d.decision_id for d, _ in treated}
+    first_cost = sum(costs.get(n.treatment_code, 0) for n in delivered if n.decision_id in first_ids)
     all_paid = [o for _, o in rows if o is not None and o.paid]
     escalated = sum(1 for _, o in treated if o.escalated)
     days = [o.days_to_pay for o in all_paid if o.days_to_pay]
@@ -108,9 +112,13 @@ def stats_from_rows(db: Session, rows, nudges: list[Nudge] | None = None) -> dic
         "mde": round(mde, 4) if mde else None,
         "underpowered": bool(mde and uplift is not None and abs(uplift) < mde),
         "recovered": round(sum(o.amount for o in all_paid), 2),
+        # The parts of `recovered`: first contacts and control (the groups compared),
+        # and the rest (second tries and the router's validation share).
+        "recovered_treated": round(sum(o.amount for _, o in treated if o.paid), 2),
+        "recovered_control": round(sum(o.amount for _, o in control if o.paid), 2),
         "contact_cost": round(cost, 2),
         "contacts": len(delivered),
-        "cost_per_recovery": round(cost / t_paid, 2) if t_paid else None,
+        "cost_per_recovery": round(first_cost / t_paid, 2) if t_paid else None,
         "escalation_rate": round(escalated / len(treated), 4) if treated else None,
         "avg_resolution_days": round(sum(days) / len(days), 1) if days else None,
         "pending_review": sum(1 for d, _ in rows if d.review_status == "pending"),

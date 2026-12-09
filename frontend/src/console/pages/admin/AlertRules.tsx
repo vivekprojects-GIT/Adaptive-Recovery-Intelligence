@@ -23,20 +23,20 @@ export default function AlertRules() {
     .then((r) => { if (r) { setOpen(false); reload(); } });
   return (
     <>
-      <PageHeader title="Alert rules" subtitle="Thresholds evaluated against live metrics; firing alerts appear on the executive dashboard"
+      <PageHeader title="Alert rules"
         actions={<Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => start()}>New rule</Button>} />
       <Page>
         <Card flush>
           <Table>
-            <thead><tr><Th>Rule</Th><Th>Condition</Th><Th>Scope</Th><Th>Severity</Th><Th>Notify</Th><Th>Firing now</Th><Th>Enabled</Th><Th align="right">Actions</Th></tr></thead>
+            <thead><tr><Th>Rule</Th><Th>Condition</Th><Th>Scope</Th><Th>Severity</Th><Th>Notify</Th><Th>Firing</Th><Th>Enabled</Th><Th align="right">Actions</Th></tr></thead>
             <tbody>
               {data.rules.map((r) => (
                 <Tr key={r.rule_id}>
-                  <Td className="font-medium">{r.name}<span className="block text-2xs text-fg-3">updated {ago(r.updated_at)}</span></Td>
+                  <Td className="font-medium">{r.name}<span className="block text-2xs font-normal text-fg-3">Updated {ago(r.updated_at)}</span></Td>
                   <Td className="text-xs">{r.metric_label} {r.comparator === "lt" ? "<" : ">"} <span className="num font-semibold">{r.threshold}</span></Td>
-                  <Td><Chip tone="neutral">{r.scope}</Chip></Td><Td><StatusChip status={r.severity} /></Td>
+                  <Td className="text-xs text-fg-2">{r.scope}</Td><Td><StatusChip status={r.severity} /></Td>
                   <Td className="text-xs text-fg-2">{r.notify || "—"}</Td>
-                  <Td>{r.firing ? <Chip tone="bad">{r.firing} firing</Chip> : <Chip tone="good">quiet</Chip>}</Td>
+                  <Td>{r.firing ? <Chip tone="bad">{r.firing} firing</Chip> : <span className="text-xs text-fg-3">Quiet</span>}</Td>
                   <Td><Toggle checked={r.enabled} label={r.name} onChange={(v) => run("t", () => api.put(`/admin/alerts/${r.rule_id}`, { ...r, enabled: v }), v ? "Rule enabled." : "Rule disabled.").then(reload)} /></Td>
                   <Td align="right"><div className="flex justify-end gap-1">
                     <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => start(r)}>Edit</Button>

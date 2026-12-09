@@ -1,9 +1,9 @@
 import { Plus } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { ago, num, pct } from "../../lib/format";
-import { useApi, useSession } from "../../lib/session";
-import { Avatar, Button, Card, Chip, ErrorState, Kpi, Page, PageHeader, Progress, Spinner, StatusChip, Table, Td, Th, Tr } from "../../ui/ui";
+import { ago, pct, sentence } from "../../lib/format";
+import { useApi } from "../../lib/session";
+import { Avatar, Button, Card, ErrorState, Kpi, Page, PageHeader, Progress, Spinner, StatusChip, Table, Td, Th, Tr } from "../../ui/ui";
 
 export interface Health {
   metrics: { uptime_seconds: number; requests_total: number; requests_last_hour: number; error_rate: number; latency_avg_ms: number;
@@ -22,7 +22,6 @@ interface Data {
 export const fmtUptime = (s: number) => s < 3600 ? `${Math.round(s / 60)} min` : s < 86400 ? `${(s / 3600).toFixed(1)} h` : `${(s / 86400).toFixed(1)} days`;
 
 export default function AdminDashboard() {
-  const { me } = useSession();
   const { data, error, loading, reload } = useApi<Data>("/admin/overview");
   const navigate = useNavigate();
   if (error) return <ErrorState message={error} onRetry={reload} />;
@@ -31,14 +30,17 @@ export default function AdminDashboard() {
   const h = data.health;
   return (
     <>
-      <PageHeader title="Admin dashboard" subtitle={`Platform management · ${me?.user.name}`}
+      <PageHeader title="Admin dashboard"
         actions={<Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => navigate("/admin/users?invite=1")}>Add user</Button>} />
       <Page>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Kpi label="Total users" value={k.users} sub={`${k.active_users} active`} />
-          <Kpi label="Live strategies" value={k.live_strategies} sub={`across ${k.strategists} strategy analysts`} tone="primary" />
-          <Kpi label="Permission model" value={`${k.permissions}`} sub={`permissions across ${k.roles} roles`} />
-          <Kpi label="API availability" value={pct(k.availability, 2)} tone={k.availability < 0.999 ? "warn" : "good"} sub={`since start · ${fmtUptime(h.metrics.uptime_seconds)}`} />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="Users" value={k.users} sub={`${k.active_users} active`} />
+          <Kpi label="Live strategies" value={k.live_strategies} sub={`across ${k.strategists} strategy analysts`} />
+          <Kpi label="Permissions" value={`${k.permissions}`} sub={`across ${k.roles} roles`} />
+          <Link to="/admin/health" className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Kpi label="API availability" value={pct(k.availability, 2)} tone={k.availability < 0.999 ? "warn" : "neutral"}
+              sub={`${h.components.filter((c) => c.status === "Operational").length} of ${h.components.length} services operational · ${fmtUptime(h.metrics.uptime_seconds)}`} />
+          </Link>
         </div>
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card title="Users" flush actions={<Link to="/admin/users" className="text-xs font-medium text-primary-500 hover:underline">Manage all</Link>}>
@@ -48,45 +50,37 @@ export default function AdminDashboard() {
                 {data.users.map((u) => (
                   <Tr key={u.user_id} onClick={() => navigate(`/admin/users?u=${u.user_id}`)}>
                     <Td><span className="flex items-center gap-2"><Avatar name={u.name} size="sm" /><span><span className="block font-medium">{u.name}</span><span className="block text-2xs text-fg-3">{u.email}</span></span></span></Td>
-                    <Td><Chip tone="primary">{u.role_label}</Chip></Td><Td><StatusChip status={u.status} /></Td><Td align="right">{u.strategies}</Td>
-                    <Td className="text-xs text-fg-3">{u.last_login ? ago(u.last_login) : "never"}</Td>
+                    <Td className="text-xs text-fg-2">{sentence(u.role_label)}</Td><Td><StatusChip status={u.status} /></Td><Td align="right">{u.strategies}</Td>
+                    <Td className="text-xs text-fg-3">{u.last_login ? ago(u.last_login) : "Never"}</Td>
                   </Tr>
                 ))}
               </tbody>
             </Table>
           </Card>
           <div className="space-y-4">
-            <Card title="Role distribution">
-              <ul className="space-y-3">
+            <Card title="Users by role">
+              <ul className="space-y-2.5">
                 {data.role_distribution.map((r) => (
                   <li key={r.role}>
-                    <div className="flex justify-between text-xs"><span>{r.label}</span><span className="num font-medium">{r.count}</span></div>
+                    <div className="flex justify-between text-xs"><span>{sentence(r.label)}</span><span className="num font-medium">{r.count}</span></div>
                     <Progress value={(r.count / Math.max(1, k.users)) * 100} className="mt-1" />
                   </li>
                 ))}
               </ul>
-              <Button variant="secondary" size="sm" onClick={() => navigate("/admin/roles")}>Manage roles & permissions</Button>
+              <div className="mt-3"><Button variant="secondary" size="sm" onClick={() => navigate("/admin/roles")}>Manage roles and permissions</Button></div>
             </Card>
             <Card title="Recent audit" actions={<Link to="/admin/audit" className="text-xs font-medium text-primary-500 hover:underline">View all</Link>}>
-              <ul className="space-y-2.5">
+              <ul className="space-y-2">
                 {data.audit.map((a, i) => (
-                  <li key={i} className="flex gap-2 text-xs">
-                    <Chip tone={a.action === "CREATE" ? "good" : a.action === "DELETE" ? "bad" : a.action === "APPROVE" ? "info" : "neutral"}>{a.action}</Chip>
-                    <span className="min-w-0 flex-1"><span className="block truncate">{a.summary}</span><span className="text-2xs text-fg-3">{a.actor} · {ago(a.at)}</span></span>
+                  <li key={i} className="text-xs">
+                    <span className="block truncate" title={a.summary}>{a.summary}</span>
+                    <span className="text-2xs text-fg-3"><span className={a.action === "DELETE" ? "text-bad" : undefined}>{sentence(a.action)}</span> · {a.actor} · {ago(a.at)}</span>
                   </li>
                 ))}
               </ul>
             </Card>
           </div>
         </div>
-        <Card title="System health" actions={<Link to="/admin/health" className="text-xs font-medium text-primary-500 hover:underline">Full status</Link>}>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-lg bg-surface-sunken p-3"><p className="label">API availability</p><p className="num mt-1 text-lg font-semibold">{pct(h.metrics.availability, 2)}</p><p className="text-2xs text-fg-3">{num(h.metrics.requests_total)} requests since start</p></div>
-            <div className="rounded-lg bg-surface-sunken p-3"><p className="label">API response</p><p className="num mt-1 text-lg font-semibold">{h.metrics.latency_avg_ms} ms</p><p className="text-2xs text-fg-3">p95 {h.metrics.latency_p95_ms} ms (measured)</p></div>
-            <div className="rounded-lg bg-surface-sunken p-3"><p className="label">Decision model</p><p className="mt-1 text-lg font-semibold">{h.model_version}</p><p className="text-2xs text-fg-3">{h.decision_latency_ms} ms per decision</p></div>
-            <div className="rounded-lg bg-surface-sunken p-3"><p className="label">Decisions, 24h</p><p className="num mt-1 text-lg font-semibold">{num(h.decisions_24h)}</p><p className="text-2xs text-fg-3">{h.components.filter((c) => c.status === "Operational").length}/{h.components.length} components operational</p></div>
-          </div>
-        </Card>
       </Page>
     </>
   );

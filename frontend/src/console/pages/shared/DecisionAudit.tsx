@@ -1,15 +1,15 @@
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, SlidersHorizontal, XCircle } from "lucide-react";
+import { ArrowLeft, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
 import { api, type DecisionRow } from "../../lib/api";
 import { dateTime, money, pct, SEGMENT_LABEL } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
-import { BarList, SERIES } from "../../ui/charts";
+import { BarList } from "../../ui/charts";
 import { DecisionTree, TodayAndHistory } from "./DecisionTree";
 import {
-  Banner, Button, Card, Chip, Drawer, ErrorState, Field, KV, Page, PageHeader, Select, Spinner, StatusChip, Table, Td, Th, Tr, inputCls, useAction,
+  Banner, Button, Card, Chip, Drawer, ErrorState, ExpandTr, Field, KV, Page, PageHeader, Select, Spinner, StatusChip, Table, Td, Th, Tr, inputCls, useAction,
 } from "../../ui/ui";
 
 interface Data {
@@ -31,30 +31,43 @@ interface Data {
     staleness: Record<string, { status: string; age_hours: number | null; sla_hours: number; enforced: boolean }> };
 }
 
-/** Every rule evaluated for every candidate treatment, grouped by treatment. Blocked rows first within each. */
+/** Every rule evaluated for every candidate treatment, one expandable row per treatment. Blocked rules first. */
 function RuleResults({ rows }: { rows: Data["evaluations"] }) {
   const [all, setAll] = useState(false);
   const arms = [...new Set(rows.map((r) => r.arm_id))];
   return (
-    <Card flush title="Rules evaluated" subtitle={`${rows.length} results over ${arms.length} treatments. Every rule is checked for every treatment; none stops at the first failure.`}
+    <Card flush title="Rules evaluated" subtitle={`${rows.length} results over ${arms.length} treatments`}
       actions={<Button size="sm" variant="ghost" onClick={() => setAll(!all)}>{all ? "Show blocks only" : "Show passes too"}</Button>}>
       <Table>
-        <thead><tr><Th>Treatment</Th><Th>Stage</Th><Th>Rule</Th><Th>Result</Th><Th>Reason</Th></tr></thead>
+        <thead><tr><Th>Treatment</Th><Th>Result</Th><Th align="right">Rules</Th><Th>Rule set</Th></tr></thead>
         <tbody>
           {arms.map((a) => {
             const mine = rows.filter((r) => r.arm_id === a);
             const blocked = mine.filter((r) => r.result === "BLOCK");
             const shown = all ? [...blocked, ...mine.filter((r) => r.result === "PASS")] : blocked;
-            return [
-              <Tr key={a}><Td className="font-semibold">{mine[0].arm}</Td><Td /><Td />
-                <Td>{blocked.length ? <Chip tone="bad">blocked · {blocked.length}</Chip> : <Chip tone="good">allowed</Chip>}</Td>
-                <Td className="text-xs text-fg-3">{mine.length} rules · {mine[0].rule_version}</Td></Tr>,
-              ...shown.map((r, i) => (
-                <Tr key={`${a}-${i}`}><Td /><Td className="text-xs text-fg-3">{r.stage}</Td><Td className="font-mono text-2xs">{r.rule_id}</Td>
-                  <Td><Chip tone={r.result === "PASS" ? "neutral" : "bad"}>{r.result === "PASS" ? "Pass" : "Blocked"}</Chip></Td>
-                  <Td className="text-xs"><span className="font-mono text-2xs text-fg-3">{r.reason_code}</span> {r.reason}</Td></Tr>
-              )),
-            ];
+            return (
+              <ExpandTr key={a} cols={4} defaultOpen={blocked.length > 0}
+                cells={[
+                  <span className="font-medium">{mine[0].arm}</span>,
+                  blocked.length ? <Chip tone="bad">Blocked by {blocked.length}</Chip> : <StatusChip status="Active" label="Allowed" />,
+                  <span className="num block text-right">{mine.length}</span>,
+                  <span className="font-mono text-2xs text-fg-3">{mine[0].rule_version}</span>,
+                ]}
+                details={shown.length ? (
+                  <table className="w-full text-xs">
+                    <tbody>
+                      {shown.map((r, i) => (
+                        <tr key={i} className="border-t border-line first:border-t-0">
+                          <td className="w-24 py-1 pr-3 text-fg-3">{r.stage}</td>
+                          <td className="py-1 pr-3 font-mono text-2xs">{r.rule_id}</td>
+                          <td className="w-20 py-1 pr-3">{r.result === "PASS" ? <span className="text-fg-2">Pass</span> : <Chip tone="bad">Blocked</Chip>}</td>
+                          <td className="py-1"><span className="font-mono text-2xs text-fg-3">{r.reason_code}</span> {r.reason}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                ) : <p className="py-1 text-xs">Passed all {mine.length} rules.</p>} />
+            );
           })}
         </tbody>
       </Table>
@@ -93,13 +106,9 @@ export default function DecisionAudit() {
           )}
         </>} />
       <Page>
-        <Banner tone={headline.tone} title={headline.title}
-          action={d.selection_probability !== null ? (
-            <div className="text-right">
-              <p className="num text-2xl font-semibold leading-7">{pct(d.selection_probability, 0)}</p>
-              <p className="text-2xs opacity-80">selection probability</p>
-            </div>) : undefined}>
-          {headline.body} Decision time {Number(m.latency_ms).toFixed(0)} ms · model {m.model} · strategy v{m.strategy_version}.
+        <Banner tone={headline.tone} title={headline.title}>
+          {headline.body}{d.selection_probability !== null && <> Selection probability <span className="num font-medium">{pct(d.selection_probability, 0)}</span>.</>}
+          {" "}Decision time {Number(m.latency_ms).toFixed(0)} ms · model {m.model} · strategy v{m.strategy_version}.
         </Banner>
 
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
@@ -109,35 +118,31 @@ export default function DecisionAudit() {
               reviewStatus={d.review_status} reviewReason={d.review_reason} outcome={d.outcome} amount={d.amount} />
             <TodayAndHistory snapshot={data.snapshot} ranking={data.ranking} treatment={d.treatment}
               earlier={data.history.filter((h) => !h.current && h.decided_at < d.decided_at).length} />
-            <Card title="Decision trace" subtitle="Each stage the decision passed through, in order, with what it found">
-              <ol className="space-y-2">
-                {data.trace.map((t, i) => (
-                  <li key={i} className="rounded-lg border border-line p-3">
-                    <div className="flex items-start gap-2.5">
-                      <span className={clsx("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-2xs font-semibold",
-                        t.ok ? "bg-primary-50 text-primary-600" : "bg-bad-bg text-bad")}>{i + 1}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-[13px] font-semibold">{t.step}</p>
-                          <Chip tone="neutral">{t.agent}</Chip>
-                          {t.ok ? <CheckCircle2 className="h-3.5 w-3.5 text-good" /> : <XCircle className="h-3.5 w-3.5 text-bad" />}
-                        </div>
-                        <p className="mt-1 text-xs leading-5 text-fg-2">{t.detail}</p>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ol>
+            <Card title="Decision trace" flush>
+              <Table>
+                <thead><tr><Th w="32px">#</Th><Th>Stage</Th><Th>Agent</Th><Th>Result</Th><Th>Finding</Th></tr></thead>
+                <tbody>
+                  {data.trace.map((t, i) => (
+                    <Tr key={i}>
+                      <Td className="num text-xs text-fg-3">{i + 1}</Td>
+                      <Td className="whitespace-nowrap font-medium">{t.step}</Td>
+                      <Td className="whitespace-nowrap text-xs text-fg-2">{t.agent}</Td>
+                      <Td>{t.ok ? <StatusChip status="Active" label="Passed" /> : <Chip tone="bad">Failed</Chip>}</Td>
+                      <Td className="text-xs leading-5 text-fg-2">{t.detail}</Td>
+                    </Tr>
+                  ))}
+                </tbody>
+              </Table>
             </Card>
             {data.evaluations.length > 0 && <RuleResults rows={data.evaluations} />}
             {data.ranking.length > 0 && (
-              <Card title="What Thompson sampling drew" subtitle="One draw per eligible treatment from its belief, tilted by customer fit. Highest score wins." flush>
+              <Card title="Thompson sampling draw" flush>
                 <Table>
                   <thead><tr><Th>Treatment</Th><Th align="right">Belief</Th><Th align="right">Draw</Th><Th align="right">Fit ×</Th><Th align="right">Score</Th><Th align="right">P(select)</Th><Th>Fit reasons</Th></tr></thead>
                   <tbody>
                     {data.ranking.map((r, i) => (
                       <Tr key={r.code} className={i === 0 ? "bg-primary-50/40" : undefined}>
-                        <Td><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: SERIES[i % 5] }} /><span className={i === 0 ? "font-semibold" : ""}>{r.name}</span>{i === 0 && <Chip tone="primary">chosen</Chip>}</span></Td>
+                        <Td><span className="flex items-center gap-1.5"><span className={i === 0 ? "font-semibold" : ""}>{r.name}</span>{i === 0 && <span className="text-2xs text-fg-3">Chosen</span>}</span></Td>
                         <Td align="right">{pct(r.belief, 0)}</Td><Td align="right">{r.base_sample.toFixed(3)}</Td><Td align="right">{r.fit.toFixed(2)}</Td>
                         <Td align="right" className="font-semibold">{r.score.toFixed(3)}</Td><Td align="right">{pct(r.selection_probability ?? null, 0)}</Td>
                         <Td className="text-xs text-fg-3">{r.fit_reasons?.join(" · ") || "—"}</Td>
@@ -150,12 +155,12 @@ export default function DecisionAudit() {
           </div>
 
           <div className="space-y-4">
-            <Card title="Past recommendations" subtitle="Every recommendation made for this customer, newest first">
-              <ul className="space-y-2">
+            <Card title="Past recommendations" flush>
+              <ul className="divide-y divide-line">
                 {data.history.map((h) => (
-                  <li key={h.decision_id} className={clsx("rounded-lg border px-2.5 py-2 text-xs", h.current ? "border-primary-500" : "border-line")}>
+                  <li key={h.decision_id} className={clsx("px-4 py-2 text-xs", h.current && "bg-surface-hover")}>
                     <div className="flex items-center justify-between gap-2">
-                      {h.current ? <span className="font-mono font-medium">{h.decision_id}</span>
+                      {h.current ? <span className="font-mono font-medium">{h.decision_id} <span className="font-sans text-2xs font-normal text-fg-3">(this one)</span></span>
                         : <Link to={`/decisions/${h.decision_id}`} className="font-mono text-primary-500 hover:underline">{h.decision_id}</Link>}
                       <span className="text-2xs text-fg-3">{dateTime(h.decided_at)}</span>
                     </div>
@@ -165,7 +170,7 @@ export default function DecisionAudit() {
                 ))}
               </ul>
             </Card>
-            <Card title="Decision factors" subtitle="Points toward nudge propensity">
+            <Card title="Decision factors">
               <BarList rows={data.factors.map((f) => ({ label: f.factor, value: f.points, sub: `of ${f.max_points}` }))} format={(v) => (v ?? 0).toFixed(1)} max={30} />
               <p className="mt-3 border-t border-line pt-2 text-xs text-fg-2">Self-cure likelihood <span className="num font-semibold text-fg">{data.self_cure}</span> → {SEGMENT_LABEL[String(data.snapshot.segment)]}</p>
             </Card>
@@ -184,7 +189,7 @@ export default function DecisionAudit() {
               ]} />
             </Card>
             {data.context && (
-              <Card title="Context received" subtitle="Frozen with the decision; never updated">
+              <Card title="Context received" subtitle="Frozen with the decision, never updated">
                 <KV items={[
                   { label: "Contract", value: data.context.contract_version },
                   { label: "Request ID", value: <span className="font-mono">{data.context.request_id ?? "—"}</span> },
@@ -218,7 +223,7 @@ export default function DecisionAudit() {
                   {data.nudges.map((n) => (
                     <li key={n.nudge_id} className="flex items-center justify-between gap-2 text-xs">
                       <Link to={`/nudges/${n.nudge_id}`} className="font-mono text-primary-500 hover:underline">{n.nudge_id}</Link>
-                      <span className="text-fg-3">{n.escalation ? "escalation" : `touch ${n.touch}`} · {n.channel}</span>
+                      <span className="text-fg-3">{n.escalation ? "Escalation" : `Touch ${n.touch}`} · {n.channel}</span>
                       <StatusChip status={n.status} />
                     </li>
                   ))}

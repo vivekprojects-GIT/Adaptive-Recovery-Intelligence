@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, type Strategy } from "../../../lib/api";
 import { dateTime, num, pct } from "../../../lib/format";
 import { useApi, useSession } from "../../../lib/session";
-import { Banner, Button, Card, Chip, Spinner, StatusChip, useAction } from "../../../ui/ui";
+import { Banner, Button, Card, Chip, Spinner, StatusChip, Table, Td, Th, Tr, useAction } from "../../../ui/ui";
 
 interface Suggestion {
   key: string; kind: "new" | "revision"; title: string; summary: string; accounts: number; based_on: string | null;
@@ -33,13 +33,8 @@ export default function Suggested() {
       .then((r) => { if (r) navigate(`/builder/${r.campaign_id}`); else reload(); });
   return (
     <div className="mx-auto max-w-5xl space-y-4">
-      <p className="max-w-3xl text-[13px] leading-5 text-fg-2">
-        Strategies CARE suggests from the decision log: audiences no live strategy covers, and new versions of strategies that are
-        behind target or not beating their control group. Each suggestion shows the evidence behind it. Choosing one creates a draft
-        you can change; it goes through approval like any other strategy.
-      </p>
       {!data.suggestions.length && (
-        <Card><p className="py-6 text-center text-xs text-fg-3">Nothing to suggest right now: every audience that can be helped is covered, and every live strategy is on target.</p></Card>
+        <Card><p className="py-6 text-center text-xs text-fg-3">Nothing to suggest. Every audience that can be helped is covered and every live strategy is on target.</p></Card>
       )}
       {data.suggestions.map((sg) => (
         <Card key={sg.key}>
@@ -50,7 +45,7 @@ export default function Suggested() {
                 <Chip tone={CONFIDENCE_TONE[sg.confidence]}>{sg.confidence}</Chip>
                 <span className="text-xs text-fg-3">{num(sg.accounts)} accounts in its audience</span>
               </div>
-              <p className="mt-2 text-[15px] font-semibold">{sg.title}</p>
+              <p className="mt-2 text-sm font-semibold">{sg.title}</p>
               <p className="mt-0.5 text-[13px] leading-5 text-fg-2">{sg.summary}</p>
             </div>
             {can(sg.kind === "new" ? "create_strategy" : "edit_strategy") && (
@@ -99,15 +94,22 @@ export default function Suggested() {
         </Card>
       ))}
       {data.history.length > 0 && (
-        <Card title="Previously suggested" subtitle="Suggestions that were turned into strategies, and where they stand now" flush>
-          <ul className="divide-y divide-line">
-            {data.history.map((h) => (
-              <li key={h.campaign_id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-xs">
-                <span><Link to={`/strategies/${h.campaign_id}`} className="font-mono text-primary-500 hover:underline">{h.campaign_id}</Link> <span className="text-fg">{h.name}</span></span>
-                <span className="text-fg-3">{h.kind} · {h.owner ?? "—"} · {dateTime(h.created_at)} · <StatusChip status={h.status} /></span>
-              </li>
-            ))}
-          </ul>
+        <Card title="Previously suggested" flush>
+          <Table>
+            <thead><tr><Th>ID</Th><Th>Name</Th><Th>Type</Th><Th>Owner</Th><Th>Created</Th><Th>Status</Th></tr></thead>
+            <tbody>
+              {data.history.map((h) => (
+                <Tr key={h.campaign_id}>
+                  <Td mono><Link to={`/strategies/${h.campaign_id}`} className="text-primary-500 hover:underline">{h.campaign_id}</Link></Td>
+                  <Td>{h.name}</Td>
+                  <Td className="text-fg-2">{h.kind}</Td>
+                  <Td className="text-fg-2">{h.owner ?? "—"}</Td>
+                  <Td className="whitespace-nowrap text-fg-2">{dateTime(h.created_at)}</Td>
+                  <Td><StatusChip status={h.status} /></Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
         </Card>
       )}
       {data.left_out.length > 0 && (

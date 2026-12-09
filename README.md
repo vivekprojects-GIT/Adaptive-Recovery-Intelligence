@@ -174,7 +174,7 @@ different handling:
 
 | | Intervention fit | What CARE does |
 | --- | --- | --- |
-| **Rachel Whitfield** | Can be helped | Enters a strategy: split plan, deferral or in-app nudge |
+| **Rachel Whitfield** | Can be helped | Enters a strategy: split plan, deferral or in-app notification |
 | **Garrett Holloway** | Will pay anyway | Stays on business as usual, kept out of costly treatments |
 | **Dustin Kincaid** | Needs hardship support | Routed to the hardship team, outside the strategies |
 

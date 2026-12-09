@@ -1,14 +1,14 @@
 /** Outsourced collections: the agency panel, each agency's results, and the
  *  placements waiting for a person to approve them. */
-import { Check, ScanSearch, Undo2, X } from "lucide-react";
+import { Check, ScanSearch, Search, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { api } from "../../lib/api";
-import { dateOnly, money, num, pct } from "../../lib/format";
+import { ago, dateOnly, money, num, pct } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
 import {
-  Banner, Button, Card, Chip, Empty, ErrorState, Field, Kpi, MetricInfo, Modal, Page, PageHeader, Spinner, Table, Tabs, Td, Th, Tr,
+  Button, Card, Empty, ErrorState, ExpandTr, Field, MetricInfo, Modal, Page, PageHeader, Progress, Select, Spinner, Stat, Table, Tabs, Th,
   inputCls, useAction,
 } from "../../ui/ui";
 
@@ -33,13 +33,8 @@ interface Placement {
 
 type Tab = "Proposed" | "Placed" | "Closed";
 const CLOSED = new Set(["Recovered", "Returned", "Recalled", "Declined"]);
-
-/** Plain text for normal states; a label only where someone should look. */
-function PlacementStatus({ status }: { status: string }) {
-  if (status === "Proposed") return <Chip tone="warn">Waiting for approval</Chip>;
-  if (status === "Recalled" || status === "Declined") return <span className="text-xs text-fg-3">{status}</span>;
-  return <span className="text-xs text-fg-2">{status === "Recovered" ? "Recovered in full" : status}</span>;
-}
+const inTab = (p: Placement, t: Tab) => (t === "Closed" ? CLOSED.has(p.status) : p.status === t);
+const CLOSED_LABEL: Record<string, string> = { Recovered: "Recovered in full" };
 
 export default function Agencies() {
   const { me, can, refresh: refreshSession } = useSession();
@@ -47,17 +42,32 @@ export default function Agencies() {
   const list = useApi<Placement[]>("/placements");
   const { run, busy } = useAction();
   const [tab, setTab] = useState<Tab>("Proposed");
+  const [agency, setAgency] = useState("");
+  const [q, setQ] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const [acting, setActing] = useState<{ p: Placement; kind: "decline" | "recall" } | null>(null);
   const [note, setNote] = useState("");
+  const [policy, setPolicy] = useState(false);
 
   if (panel.error) return <ErrorState message={panel.error} onRetry={panel.reload} />;
   if (list.error) return <ErrorState message={list.error} onRetry={list.reload} />;
   if (!panel.data || !list.data) return <Spinner label="Loading agencies" />;
   const t = panel.data.totals;
-  const rows = list.data.filter((p) => (tab === "Closed" ? CLOSED.has(p.status) : p.status === tab));
-  const count = (s: Tab) => list.data!.filter((p) => (s === "Closed" ? CLOSED.has(p.status) : p.status === s)).length;
+  const term = q.trim().toLowerCase();
+  const rows = list.data
+    .filter((p) => inTab(p, tab) && (!agency || p.agency_id === agency)
+      && (!term || `${p.placement_id} ${p.customer_name ?? ""} ${p.customer_ref}`.toLowerCase().includes(term)))
+    .sort((a, b) => b.proposed_at.localeCompare(a.proposed_at) || a.placement_id.localeCompare(b.placement_id));
+  const count = (s: Tab) => list.data!.filter((p) => inTab(p, s)).length;
   const approver = can("approve_placements");
+  const mine = (p: Placement) => p.proposed_by_id === me?.user.user_id;
+  const selectable = tab === "Proposed" && approver ? rows.filter((p) => !mine(p)) : [];
+  const chosen = selectable.filter((p) => picked.includes(p.placement_id));
+  const actions = approver && tab !== "Closed";
+  const when = tab !== "Proposed";
+  const cols = 5 + (when ? 1 : 0) + (selectable.length ? 1 : 0) + (actions ? 1 : 0);
   const refresh = () => { panel.reload(); list.reload(); refreshSession(); };
+  const switchTab = (next: Tab) => { setTab(next); setPicked([]); };
 
   const review = (p: Placement, approve: boolean, why = "") =>
     run(`r-${p.placement_id}`, () => api.post(`/placements/${p.placement_id}/review`, { approve, note: why }),
@@ -65,114 +75,180 @@ export default function Agencies() {
   const recall = (p: Placement, why: string) =>
     run(`c-${p.placement_id}`, () => api.post(`/placements/${p.placement_id}/recall`, { note: why }),
       `${p.customer_ref} recalled from ${p.agency}.`).then((r) => { if (r) refresh(); return r; });
+  const approveChosen = () =>
+    run("bulk", async () => {
+      for (const p of chosen) await api.post(`/placements/${p.placement_id}/review`, { approve: true, note: "" });
+      return chosen.length;
+    }, (n) => `${num(n)} placements approved.`).then((r) => { setPicked([]); if (r) refresh(); });
 
   return (
     <>
       <PageHeader title="Collection agencies"
-        subtitle="Late-stage accounts placed with the bank's external agency panel, and what each agency recovers"
-        actions={can("override_decisions") && (
-          <Button variant="primary" icon={<ScanSearch className="h-3.5 w-3.5" />} loading={busy === "scan"}
-            onClick={() => run("scan", () => api.post<{ proposed: number }>("/placements/scan"),
-              (r) => r.proposed ? `CARE proposed ${r.proposed} accounts for placement. Each waits for approval.` : "No more accounts are eligible for placement.")
-              .then((r) => { if (r) { refresh(); setTab("Proposed"); } })}>
-            Find accounts to place
-          </Button>
-        )} />
+        actions={<>
+          <Button onClick={() => setPolicy(true)}>Placement policy</Button>
+          {can("override_decisions") && (
+            <Button variant="primary" icon={<ScanSearch className="h-3.5 w-3.5" />} loading={busy === "scan"}
+              onClick={() => run("scan", () => api.post<{ proposed: number }>("/placements/scan"),
+                (r) => r.proposed ? `CARE proposed ${r.proposed} accounts for placement.` : "No more accounts are eligible for placement.")
+                .then((r) => { if (r) { refresh(); switchTab("Proposed"); } })}>
+              Find accounts to place
+            </Button>
+          )}
+        </>} />
       <Page>
-        <Banner tone="neutral" title="Placement policy">{panel.data.policy}</Banner>
+        <Card>
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            <Stat label="Balance placed" value={money(t.placed_amount, true)} sub={`${num(t.placements)} placements, ${num(t.open)} open`} />
+            <Stat label="Recovered by agencies" value={money(t.recovered, true)} sub={`${pct(t.liquidation_rate)} of the balance placed`} />
+            <Stat label="Agency fees" value={money(t.fees, true)} />
+            <Stat label="Net recovered" value={money(t.net_recovered, true)} sub={`${pct(t.net_liquidation_rate)} net liquidation`} />
+            <Stat label="Waiting for approval" value={num(t.pending)} sub={approver ? undefined : "Executive approval"} />
+          </div>
+        </Card>
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-          <Kpi label="Balance placed" metric="balance_placed" value={money(t.placed_amount, true)} sub={`${num(t.placements)} placements, ${num(t.open)} open`} />
-          <Kpi label="Recovered by agencies" metric="agency_liquidation" value={money(t.recovered, true)}
-            sub={`${pct(t.liquidation_rate)} of the balance placed`} />
-          <Kpi label="Agency fees" metric="agency_fee" value={money(t.fees, true)} />
-          <Kpi label="Net recovered" metric="net_liquidation" value={money(t.net_recovered, true)}
-            sub={`${pct(t.net_liquidation_rate)} net liquidation`} />
-          <Kpi label="Waiting for approval" metric="placement_approval" value={num(t.pending)} sub={approver ? "you can approve these" : "an executive approves these"} />
-        </div>
-
-        <Card title="Agency panel" subtitle="Contract terms and results to date. Agencies are compared on net recovery, after their fee." flush>
+        <Card title="Agency panel" flush>
           <Table>
-            <thead><tr><Th>Agency</Th><Th>Card businesses</Th><Th align="right">Fee</Th><Th align="right">From DPD</Th>
-              <Th align="right">Open / capacity</Th><Th align="right">Balance placed</Th><Th align="right">Recovered</Th>
+            <thead><tr><Th>Agency</Th><Th w="170px">Open / capacity</Th><Th align="right">Balance placed</Th><Th align="right">Recovered</Th>
               <Th align="right"><span className="inline-flex items-center gap-1">Net liquidation <MetricInfo metric="net_liquidation" /></span></Th>
               <Th align="right">Paying</Th><Th align="right">Days to first payment</Th></tr></thead>
             <tbody>{panel.data.agencies.map((a) => (
-              <Tr key={a.agency_id}>
-                <Td className="whitespace-nowrap"><span className="font-medium">{a.name}</span>
-                  <span className="block text-2xs text-fg-3">{a.agency_id} · {a.contract_ref}{a.audited_at ? ` · audited ${dateOnly(a.audited_at)}` : ""}</span></Td>
-                <Td className="min-w-[160px] text-fg-2">{a.products.join(", ")}</Td>
-                <Td align="right" className="num">{pct(a.fee_rate, 0)}</Td>
-                <Td align="right" className="num">{a.min_dpd}</Td>
-                <Td align="right" className="num">{num(a.open)} / {num(a.capacity)}</Td>
-                <Td align="right" className="num">{money(a.placed_amount)}</Td>
-                <Td align="right" className="num">{money(a.recovered)}</Td>
-                <Td align="right" className="num font-medium">{pct(a.net_liquidation_rate)}</Td>
-                <Td align="right" className="num">{pct(a.paying_rate, 0)}</Td>
-                <Td align="right" className="num">{a.avg_days_to_first_payment ?? "—"}</Td>
-              </Tr>))}</tbody>
+              <ExpandTr key={a.agency_id} cols={7} cells={[
+                <span key="a0" className="whitespace-nowrap"><span className="font-medium">{a.name}</span>
+                  <span className="block text-2xs text-fg-3">{pct(a.fee_rate, 0)} fee · from {a.min_dpd} days past due</span></span>,
+                <span key="a1" className="block">
+                  <span className="num text-xs">{num(a.open)} / {num(a.capacity)}</span>
+                  <Progress value={(a.open / Math.max(1, a.capacity)) * 100} tone={a.open >= a.capacity ? "warn" : "primary"} className="mt-1" />
+                </span>,
+                <span key="a2" className="num block text-right">{money(a.placed_amount)}</span>,
+                <span key="a3" className="num block text-right">{money(a.recovered)}</span>,
+                <span key="a4" className="num block text-right font-medium">{pct(a.net_liquidation_rate)}</span>,
+                <span key="a5" className="num block text-right">{pct(a.paying_rate, 0)}</span>,
+                <span key="a6" className="num block text-right">{a.avg_days_to_first_payment ?? "—"}</span>,
+              ]} details={
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 pt-1 text-xs sm:grid-cols-4">
+                  {([
+                    ["Card businesses", a.products.join(", ")],
+                    ["Contract", a.contract_ref],
+                    ["Last audit", a.audited_at ? dateOnly(a.audited_at) : "Not audited"],
+                    ["Placement term", `${a.placement_days} days`],
+                    ["Placements", num(a.placements)],
+                    ["Recovered in full", num(a.recovered_in_full)],
+                    ["Returned", num(a.returned)],
+                    ["Recalled", num(a.recalled)],
+                  ] as const).map(([k, v]) => (
+                    <div key={k} className="min-w-0"><dt className="text-2xs text-fg-3">{k}</dt><dd className="truncate text-fg">{v}</dd></div>
+                  ))}
+                </dl>
+              } />))}</tbody>
           </Table>
         </Card>
 
-        <Card title="Placements" flush
-          subtitle="CARE proposes; a person approves every placement, and never their own proposal. A placed account is not contacted by CARE.">
+        <Card title="Placements" flush>
           <div className="px-4 pt-1">
-            <Tabs<Tab> active={tab} onChange={setTab} tabs={[
+            <Tabs<Tab> active={tab} onChange={switchTab} tabs={[
               { id: "Proposed", label: "Waiting for approval", count: count("Proposed") },
               { id: "Placed", label: "With an agency", count: count("Placed") },
               { id: "Closed", label: "Closed", count: count("Closed") },
             ]} />
           </div>
+          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+            <div className="relative w-60">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-fg-3" />
+              <input id="placement-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Placement, name or account" className={`${inputCls} pl-8`} />
+            </div>
+            <Select className="w-60" value={agency} onChange={setAgency}
+              options={[{ value: "", label: "All agencies" }, ...panel.data.agencies.map((a) => ({ value: a.agency_id, label: a.name }))]} />
+            {selectable.length > 0 && (
+              <span className="ml-auto flex items-center gap-3">
+                {chosen.length > 0 && <span className="text-xs text-fg-2">{num(chosen.length)} selected · {money(chosen.reduce((s, p) => s + p.amount, 0), true)}</span>}
+                <Button variant="primary" icon={<Check className="h-3.5 w-3.5" />} disabled={!chosen.length} loading={busy === "bulk"} onClick={approveChosen}>
+                  Approve selected</Button>
+              </span>
+            )}
+          </div>
           <Table maxHeight="560px">
-            <thead><tr><Th>Placement</Th><Th>Account</Th><Th>Card business</Th><Th align="right">DPD</Th><Th>Agency</Th>
-              <Th align="right">Balance</Th><Th align="right">Recovered</Th><Th>Status</Th><Th>{tab === "Proposed" ? "Why" : "History"}</Th>
-              {approver && tab !== "Closed" && <Th align="right" w="170px"> </Th>}</tr></thead>
+            <thead><tr>
+              {selectable.length > 0 && (
+                <Th w="56px"><input type="checkbox" aria-label="Select all placements you can approve"
+                  checked={chosen.length === selectable.length} onChange={(e) => setPicked(e.target.checked ? selectable.map((p) => p.placement_id) : [])}
+                  className="ml-5 h-4 w-4 align-middle accent-[hsl(var(--primary))]" /></Th>
+              )}
+              <Th>Account</Th><Th align="right">Days past due</Th><Th>Agency</Th><Th align="right">Balance</Th>
+              <Th align="right">{tab === "Proposed" ? "Fee if recovered" : "Recovered"}</Th>
+              {when && <Th>{tab === "Placed" ? "Placed" : "Outcome"}</Th>}
+              {actions && <Th align="right" w="96px"> </Th>}
+            </tr></thead>
             <tbody>
-              {rows.map((p) => (
-                <Tr key={p.placement_id}>
-                  <Td mono className="text-xs">{p.placement_id}</Td>
-                  <Td className="whitespace-nowrap">{can("view_customer_list")
-                    ? <Link to={`/journeys/${p.customer_id}`} className="font-medium hover:underline">{p.customer_name}</Link>
+              {rows.map((p) => {
+                const own = mine(p);
+                const on = picked.includes(p.placement_id);
+                const cells = [
+                  <span key="c1" className="whitespace-nowrap">{can("view_customer_list")
+                    ? <Link to={`/journeys/${p.customer_id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{p.customer_name}</Link>
                     : <span className="font-medium">{p.customer_name}</span>}
-                    <span className="block font-mono text-2xs text-fg-3">{p.customer_ref}</span></Td>
-                  <Td className="whitespace-nowrap text-fg-2">{p.product}</Td>
-                  <Td align="right" className="num">{p.days_past_due ?? "—"}</Td>
-                  <Td className="whitespace-nowrap">{p.agency}<span className="block text-2xs text-fg-3">{pct(p.fee_rate, 0)} fee</span></Td>
-                  <Td align="right" className="num">{money(p.amount)}</Td>
-                  <Td align="right" className="num">{p.recovered ? money(p.recovered) : "—"}
-                    {p.fee > 0 && <span className="block text-2xs text-fg-3">{money(p.net)} net</span>}</Td>
-                  <Td className="whitespace-nowrap"><PlacementStatus status={p.status} /></Td>
-                  <Td className="min-w-[300px] max-w-[440px] text-xs leading-5 text-fg-2">
-                    {tab === "Proposed" ? p.reason : <>
-                      Proposed by {p.proposed_by} {dateOnly(p.proposed_at)}
-                      {p.reviewed_by && <>; {p.status === "Declined" ? "declined" : "approved"} by {p.reviewed_by} {dateOnly(p.reviewed_at)}</>}
-                      {p.review_note && <span className="block text-fg-3">{p.review_note}</span>}</>}
-                  </Td>
-                  {approver && tab !== "Closed" && (
-                    <Td align="right">
-                      {p.status === "Proposed" && (
-                        <div className="flex justify-end gap-1.5 whitespace-nowrap">
-                          <Button size="sm" variant="primary" icon={<Check className="h-3.5 w-3.5" />} loading={busy === `r-${p.placement_id}`}
-                            disabled={p.proposed_by_id === me?.user.user_id}
-                            title={p.proposed_by_id === me?.user.user_id ? "You proposed this placement; someone else approves it" : undefined}
-                            onClick={() => review(p, true)}>Approve</Button>
-                          <Button size="sm" icon={<X className="h-3.5 w-3.5" />} onClick={() => { setNote(""); setActing({ p, kind: "decline" }); }}>Decline</Button>
-                        </div>
-                      )}
-                      {p.status === "Placed" && (
-                        <Button size="sm" variant="ghost" icon={<Undo2 className="h-3.5 w-3.5" />}
-                          onClick={() => { setNote(""); setActing({ p, kind: "recall" }); }}>Recall</Button>
-                      )}
-                    </Td>
-                  )}
-                </Tr>
-              ))}
-              {!rows.length && <Empty cols={approver && tab !== "Closed" ? 10 : 9}>
-                {tab === "Proposed" ? "No placements are waiting for approval." : "No placements here yet."}</Empty>}
+                    <span className="block text-2xs text-fg-3"><span className="font-mono">{p.customer_ref}</span> · {p.product}</span></span>,
+                  <span key="c3" className="num block text-right">{p.days_past_due ?? "—"}</span>,
+                  <span key="c4" className="whitespace-nowrap">{p.agency}<span className="block text-2xs text-fg-3">{pct(p.fee_rate, 0)} fee</span></span>,
+                  <span key="c5" className="num block text-right">{money(p.amount)}</span>,
+                  tab === "Proposed"
+                    ? <span key="c6" className="num block text-right text-fg-2">{money(p.amount * p.fee_rate)}</span>
+                    : <span key="c6" className="num block text-right">{p.recovered ? money(p.recovered) : "—"}
+                        {p.fee > 0 && <span className="block text-2xs text-fg-3">{money(p.net)} net</span>}</span>,
+                ];
+                if (when) cells.push(
+                  <span key="c7" className="whitespace-nowrap text-xs">
+                    {tab === "Placed" && <>{p.placed_at ? dateOnly(p.placed_at) : "—"}<span className="block text-2xs text-fg-3">approved by {p.reviewed_by ?? "—"}</span></>}
+                    {tab === "Closed" && <span className={p.status === "Recalled" || p.status === "Declined" ? "text-fg-3" : "text-fg-2"}>
+                      {CLOSED_LABEL[p.status] ?? p.status}<span className="block text-2xs text-fg-3">{dateOnly(p.closed_at ?? p.reviewed_at)}</span></span>}
+                  </span>,
+                );
+                if (selectable.length) cells.unshift(
+                  <span key="c0" onClick={(e) => e.stopPropagation()} className="inline-flex">
+                    <input type="checkbox" aria-label={`Select ${p.placement_id}`} disabled={own} checked={on && !own}
+                      title={own ? "You proposed this placement; someone else approves it" : undefined}
+                      onChange={() => setPicked((x) => (on ? x.filter((i) => i !== p.placement_id) : [...x, p.placement_id]))}
+                      className="h-4 w-4 accent-[hsl(var(--primary))] disabled:opacity-40" />
+                  </span>,
+                );
+                if (actions) cells.push(
+                  <div key="c8" className="flex justify-end gap-1.5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    {p.status === "Proposed" && <>
+                      <Button size="sm" variant="primary" icon={<Check className="h-3.5 w-3.5" />} loading={busy === `r-${p.placement_id}`}
+                        disabled={own} title={own ? "You proposed this placement; someone else approves it" : `Approve ${p.placement_id}`}
+                        onClick={() => review(p, true)} />
+                      <Button size="sm" icon={<X className="h-3.5 w-3.5" />} title={`Decline ${p.placement_id}`}
+                        onClick={() => { setNote(""); setActing({ p, kind: "decline" }); }} />
+                    </>}
+                    {p.status === "Placed" && (
+                      <Button size="sm" variant="ghost" icon={<Undo2 className="h-3.5 w-3.5" />}
+                        onClick={() => { setNote(""); setActing({ p, kind: "recall" }); }}>Recall</Button>
+                    )}
+                  </div>,
+                );
+                return (
+                  <ExpandTr key={p.placement_id} cols={cols} cells={cells}
+                    details={<div className="max-w-3xl space-y-1 text-xs leading-5">
+                      <p><span className="text-fg-3">Placement: </span><span className="font-mono">{p.placement_id}</span></p>
+                      <p><span className="text-fg-3">Reason: </span>{p.reason}</p>
+                      <p className="text-fg-3">
+                        Proposed by {p.proposed_by} {ago(p.proposed_at)}
+                        {p.reviewed_by && <>; {p.status === "Declined" ? "declined" : "approved"} by {p.reviewed_by} {dateOnly(p.reviewed_at)}</>}
+                      </p>
+                      {p.review_note && <p><span className="text-fg-3">Review note: </span>{p.review_note}</p>}
+                    </div>} />
+                );
+              })}
+              {!rows.length && <Empty cols={cols}>
+                {term || agency ? "No placements match these filters." : tab === "Proposed" ? "No placements are waiting for approval." : "No placements here yet."}</Empty>}
             </tbody>
           </Table>
         </Card>
       </Page>
+
+      <Modal open={policy} onClose={() => setPolicy(false)} title="Placement policy"
+        footer={<Button onClick={() => setPolicy(false)}>Close</Button>}>
+        <p className="text-[13px] leading-6 text-fg">{panel.data.policy}</p>
+      </Modal>
 
       <Modal open={!!acting} onClose={() => setActing(null)}
         title={acting?.kind === "decline" ? `Decline placement ${acting?.p.placement_id}` : `Recall ${acting?.p.customer_ref} from ${acting?.p.agency}`}

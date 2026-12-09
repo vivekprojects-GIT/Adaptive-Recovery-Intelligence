@@ -7,7 +7,7 @@
 import clsx from "clsx";
 import { animate, createScope, stagger, type Scope } from "animejs";
 import {
-  ArrowLeft, ArrowRight, Boxes, Check, CircleDollarSign, Clock3, Cpu, FolderInput, Info, Landmark, MessageCircle,
+  ArrowLeft, ArrowRight, Boxes, Check, CircleDollarSign, Clock3, FolderInput, GitBranch, Info, Landmark, MessageCircle,
   MessageSquareReply, Phone, Play, RotateCcw, Route, Scale, Send, ShieldCheck, Smartphone, TrendingUp, Users,
   type LucideIcon,
 } from "lucide-react";
@@ -71,7 +71,7 @@ type Sys = "host" | "recovery" | "ai" | "exec" | "learn";
 const SYSTEMS: { id: Sys; name: string; what: string; icon: LucideIcon }[] = [
   { id: "host", name: "Host system", what: "Bank core and Nova", icon: Landmark },
   { id: "recovery", name: "Recovery engine", what: "Files, segments, rules", icon: Boxes },
-  { id: "ai", name: "Decision engine", what: "Chooses the treatment", icon: Cpu },
+  { id: "ai", name: "Decision engine", what: "Chooses the treatment", icon: GitBranch },
   { id: "exec", name: "Execution system", what: "Channels and people", icon: Send },
   { id: "learn", name: "Learning engine", what: "Learns from outcomes", icon: TrendingUp },
 ];
@@ -267,7 +267,7 @@ function Journey({ data, account, onAccount, title, tabs }: {
   return (
     <>
       <PageHeader title={title} meta={tabs}
-        subtitle="How a recovery account moves through CARE: what the business does at each step, and how the systems decide, act and learn"
+
         actions={<>
           <label className="sr-only" htmlFor="journey-account">Account</label>
           <Select className="w-[330px]" value={String(account.recovery_id)} onChange={(v) => onAccount(Number(v))}
@@ -280,15 +280,15 @@ function Journey({ data, account, onAccount, title, tabs }: {
       <Page>
         <AccountStrip account={account} step={started ? step : null} result={step === "next" ? result : null} />
 
-        <section className="rounded-xl border border-line bg-surface shadow-card">
+        <section className="rounded-lg border border-line bg-surface">
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-3">
             <div>
               <h2 className="text-sm font-semibold text-fg">Recovery flow</h2>
-              <p className="text-xs text-fg-3">{started ? `Attempt ${attemptNo} · step ${ORDER.indexOf(step) + 1} of ${ORDER.length} · select any step you have reached` : "Seven steps, with a learning loop back to the decision"}</p>
+              <p className="text-xs text-fg-3">{started ? `Attempt ${attemptNo} · step ${ORDER.indexOf(step) + 1} of ${ORDER.length}` : "Seven steps, with a learning loop back to the decision"}</p>
             </div>
             {started && (
               <div className="flex items-center gap-2">
-                <span className="hidden text-2xs text-fg-3 md:inline">Arrow keys move between steps</span>
+                <span className="hidden text-2xs text-fg-3 md:inline">Arrow keys to move</span>
                 <Button size="sm" icon={<ArrowLeft className="h-4 w-4" />} onClick={back} disabled={step === "start"}>Back</Button>
                 {canLoop
                   ? <Button size="sm" variant="primary" onClick={next}>Back to the strategy decision <RotateCcw className="h-4 w-4" /></Button>
@@ -307,12 +307,11 @@ function Journey({ data, account, onAccount, title, tabs }: {
         ) : (
           <div ref={stage} className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             {/* ---------------- business ---------------- */}
-            <section className="rounded-xl border border-line bg-surface shadow-card">
-              <header className="flex items-start gap-3 border-b border-line px-5 py-4">
-                <StepIcon step={step} />
+            <section className="rounded-lg border border-line bg-surface">
+              <header className="flex items-start gap-3 border-b border-line px-5 py-3">
                 <div className="min-w-0">
                   <p className="text-2xs font-medium text-fg-3">Business journey · step {ORDER.indexOf(step) + 1}</p>
-                  <h3 className="text-[17px] font-semibold leading-6 text-fg">{STEP[step].title}</h3>
+                  <h3 className="text-[15px] font-semibold leading-6 text-fg">{STEP[step].title}</h3>
                   <p className="text-sm text-fg-2">{STEP[step].lead}</p>
                 </div>
               </header>
@@ -324,8 +323,8 @@ function Journey({ data, account, onAccount, title, tabs }: {
                 </>}
 
                 {step === "segment" && <>
-                  <div data-rise className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-primary-50 px-4 py-3">
-                    <span className="text-2xs font-medium text-primary-500">Segment</span>
+                  <div data-rise className="flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg border border-line px-4 py-3">
+                    <span className="text-2xs font-medium text-fg-3">Segment</span>
                     <span className="text-[15px] font-semibold text-fg">{account.segment.name}</span>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -459,7 +458,7 @@ function Journey({ data, account, onAccount, title, tabs }: {
                   <div data-rise className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary-500 bg-primary-50 px-5 py-4">
                     <div>
                       <p className="text-2xs font-medium text-primary-500">Next best strategy</p>
-                      <p className="text-[17px] font-semibold text-fg">{byCode[decision.chosen].name}</p>
+                      <p className="text-[15px] font-semibold text-fg">{byCode[decision.chosen].name}</p>
                       <p className="text-sm text-fg-2">{byCode[decision.chosen].channel} · {byCode[decision.chosen].timing}</p>
                     </div>
                     <Button variant="primary" onClick={next}>Back to the strategy decision <RotateCcw className="h-4 w-4" /></Button>
@@ -469,11 +468,10 @@ function Journey({ data, account, onAccount, title, tabs }: {
             </section>
 
             {/* ---------------- systems ---------------- */}
-            <section className="rounded-xl border border-line bg-surface shadow-card">
-              <header className="border-b border-line px-5 py-4">
+            <section className="rounded-lg border border-line bg-surface">
+              <header className="border-b border-line px-5 py-3">
                 <p className="text-2xs font-medium text-fg-3">Technical journey</p>
-                <h3 className="text-[17px] font-semibold leading-6 text-fg">Systems at work</h3>
-                <p className="text-sm text-fg-2">Which systems take part, and what they pass to each other</p>
+                <h3 className="text-[15px] font-semibold leading-6 text-fg">Systems at work</h3>
               </header>
               <Sequence active={sys.active} flows={sys.flows} />
             </section>
@@ -492,7 +490,7 @@ function AccountStrip({ account: a, step, result }: { account: Account; step: St
   const status = result && result.status !== a.status ? result.status : a.status;
   const share = a.charge_off_balance ? a.recovered / a.charge_off_balance : 0;
   return (
-    <section className="grid gap-4 rounded-xl border border-line bg-surface px-5 py-4 shadow-card md:grid-cols-[minmax(0,1.1fr)_repeat(3,minmax(0,0.8fr))_minmax(0,1.1fr)] md:items-center">
+    <section className="grid gap-4 rounded-lg border border-line bg-surface px-5 py-4 md:grid-cols-[minmax(0,1.1fr)_repeat(3,minmax(0,0.8fr))_minmax(0,1.1fr)] md:items-center">
       <div className="flex min-w-0 items-center gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-500 text-sm font-semibold text-white">
           {a.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}
@@ -682,10 +680,6 @@ function Sequence({ active, flows }: { active: Sys[]; flows: Flow[] }) {
 
 /* ------------------------------------------------------------- the pieces */
 
-function StepIcon({ step }: { step: Step }) {
-  const Icon = STEP[step].icon;
-  return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-500 text-white"><Icon className="h-5 w-5" /></span>;
-}
 const Lead = ({ children, muted }: { children: ReactNode; muted?: boolean }) =>
   <p data-rise className={clsx("leading-6", muted ? "text-sm text-fg-2" : "text-[15px] text-fg")}>{children}</p>;
 function Callout({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
@@ -824,7 +818,7 @@ function BeliefCurves({ name, before, after }: { name: string; before: Belief; a
           <text key={i} x={((v - lo) / (hi - lo)) * w} y={h + 14} textAnchor={i === 0 ? "start" : i === 2 ? "end" : "middle"} className="fill-fg-3 text-2xs">{pct(v, 0)}</text>
         ))}
       </svg>
-      <p className="text-2xs text-fg-3">Payment rate. The narrower the curve, the surer CARE is.</p>
+      <p className="text-2xs text-fg-3">Payment rate</p>
     </div>
   );
 }
@@ -930,7 +924,7 @@ function ChanceBars({ treatments, before, after }: { treatments: Treatment[]; be
 
 function Trail({ attempts, byCode }: { attempts: Attempt[]; byCode: Record<string, Treatment> }) {
   return (
-    <section className="rounded-xl border border-line bg-surface px-5 py-4 shadow-card">
+    <section className="rounded-lg border border-line bg-surface px-5 py-4">
       <p className="mb-3 text-sm font-semibold text-fg">Journey so far</p>
       <ol className="flex flex-wrap items-center gap-2">
         {attempts.filter((a) => a.outcome).map((a, i) => {
@@ -954,31 +948,23 @@ function Trail({ attempts, byCode }: { attempts: Attempt[]; byCode: Record<strin
 
 function Intro({ onStart }: { onStart: () => void }) {
   return (
-    <section className="grid gap-6 rounded-xl border border-line bg-surface px-6 py-6 shadow-card lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center">
+    <section className="grid gap-6 rounded-lg border border-line bg-surface px-6 py-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-center">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight text-fg">Follow one account through recovery</h2>
-        <p className="mt-2 max-w-xl text-[15px] leading-6 text-fg-2">
-          Each step shows what the business does and, beside it, which systems take part and what they pass to each other.
-          At the customer's response you choose what happens, and the learning engine shows how that changes the next decision.
-        </p>
+        <h2 className="text-base font-semibold text-fg">Follow one account through recovery</h2>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button variant="primary" icon={<Play className="h-4 w-4" />} onClick={onStart}>Start journey</Button>
           <span className="text-xs text-fg-3">About two minutes · arrow keys move between steps</span>
         </div>
       </div>
       <ul className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-        {[[Users, "Business journey", "Segmentation, the offer, the customer's answer"],
-          [Cpu, "Technical journey", "Host system, and the recovery, decision, execution and learning engines"],
-          [TrendingUp, "Learning loop", "Every outcome changes the next best strategy"]].map(([Icon, t, s], i) => {
-          const I = Icon as LucideIcon;
-          return (
+        {[["Business journey", "Segmentation, the offer, the customer's answer"],
+          ["Technical journey", "Host system, and the recovery, decision, execution and learning engines"],
+          ["Learning loop", "Every outcome changes the next best strategy"]].map(([t, s], i) => (
             <li key={i} className="rounded-lg border border-line px-4 py-3">
-              <I className="h-4 w-4 text-primary-500" />
-              <p className="mt-2 text-sm font-semibold text-fg">{t as string}</p>
-              <p className="text-xs leading-5 text-fg-3">{s as string}</p>
+              <p className="text-sm font-semibold text-fg">{t}</p>
+              <p className="text-xs leading-5 text-fg-3">{s}</p>
             </li>
-          );
-        })}
+          ))}
       </ul>
     </section>
   );

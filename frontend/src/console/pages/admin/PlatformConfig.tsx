@@ -31,7 +31,7 @@ export default function PlatformConfig() {
   };
   return (
     <>
-      <PageHeader title="Platform configuration" subtitle="Platform-wide decisioning and contact settings"
+      <PageHeader title="Platform configuration"
         actions={<>
           {changed.length > 0 && <Button variant="ghost" onClick={() => setVals(Object.fromEntries(data.map((i) => [i.key, i.value])))}>Discard</Button>}
           <Button variant="primary" disabled={!changed.length} loading={busy === "s"}
@@ -44,10 +44,10 @@ export default function PlatformConfig() {
         {groups.map((g) => (
           <Card key={g} title={g} flush>
             {data.filter((i) => i.group === g).map((i) => (
-              <div key={i.key} className="flex flex-wrap items-center gap-4 border-b border-line px-4 py-3 last:border-0">
+              <div key={i.key} className="flex flex-wrap items-center gap-4 border-b border-line px-4 py-2.5 last:border-0">
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold">{i.label}{val(i) !== i.value && <span className="ml-2 text-2xs font-medium text-warn">modified</span>}</p>
-                  {i.help && <p className="mt-0.5 text-xs leading-5 text-fg-3">{i.help}</p>}
+                  <p className="text-[13px] font-medium">{i.label}{val(i) !== i.value && <span className="ml-2 text-2xs font-medium text-warn">Modified</span>}</p>
+                  {i.help && <p className="text-xs leading-5 text-fg-3">{i.help}</p>}
                   <p className="mt-0.5 text-2xs text-fg-3">Default {i.default}{i.updated_by ? ` · last changed by ${i.updated_by} ${ago(i.updated_at)}` : ""}</p>
                 </div>
                 {input(i)}

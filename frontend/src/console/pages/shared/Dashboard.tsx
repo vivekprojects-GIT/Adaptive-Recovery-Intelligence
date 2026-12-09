@@ -10,12 +10,11 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 import { api, type InsightRow } from "../../lib/api";
-import { money, num, pct, pp, timeOnly, weekLabel } from "../../lib/format";
+import { dateOnly, money, num, pct, pp, weekLabel } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
-import { CLIENT_BANK } from "../../ui/brand";
 import { SERIES } from "../../ui/charts";
 import { CountUp, Heatmap, Sankey, TimeSeries, useEntrance, type FlowNode } from "../../ui/d3charts";
-import { Button, ErrorState, MetricInfo, Select, useAction } from "../../ui/ui";
+import { Button, ErrorState, MetricInfo, Select, inputCls, useAction } from "../../ui/ui";
 import { InsightCard } from "../strategist/MyDashboard";
 
 type Process = "all" | "collections" | "recovery";
@@ -70,8 +69,8 @@ function Tile({ title, metric, subtitle, figure, children, className, table, act
 }) {
   const [asTable, setAsTable] = useState(false);
   return (
-    <section data-tile className={clsx("flex min-w-0 flex-col rounded-md border border-line bg-white shadow-card", className)}>
-      <header className="flex items-start justify-between gap-3 px-4 pb-1 pt-3">
+    <section data-tile className={clsx("flex min-w-0 flex-col rounded-md border border-line bg-white", className)}>
+      <header className="flex items-start justify-between gap-3 px-4 pb-1 pt-2.5">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1 text-[13px] font-semibold leading-5 text-fg">{title}{metric && <MetricInfo metric={metric} />}</h2>
           {subtitle && <p className="text-[11px] leading-4 text-fg-3">{subtitle}</p>}
@@ -95,7 +94,7 @@ function Tile({ title, metric, subtitle, figure, children, className, table, act
           )}
         </div>
       </header>
-      <div className="min-w-0 flex-1 px-4 pb-3 pt-2">{asTable && table ? <DataTable t={table} /> : children}</div>
+      <div className="min-w-0 flex-1 px-4 pb-3 pt-1.5">{asTable && table ? <DataTable t={table} /> : children}</div>
     </section>
   );
 }
@@ -135,13 +134,13 @@ function DeltaPill({ d, goodWhenUp }: { d: number | null | undefined; goodWhenUp
 
 /** One figure in a ledger: a label, the figure, and what it compares against. */
 function KpiCell({ label, metric, value, format, foot }: {
-  label: string; metric?: string; value: number; format: (v: number) => string; foot: ReactNode;
+  label: string; metric?: string; value: number; format: (v: number) => string; foot?: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col px-5 py-4">
+    <div className="flex min-w-0 flex-col px-4 py-2.5">
       <p className="flex items-center gap-1 text-xs leading-4 text-fg-3">{label}{metric && <MetricInfo metric={metric} />}</p>
-      <p className="num mt-1.5 text-2xl font-medium leading-8 text-fg"><CountUp value={value} format={format} /></p>
-      <div className="mt-1 flex min-h-5 items-center">{foot}</div>
+      <p className="num mt-1 text-xl font-medium leading-7 text-fg"><CountUp value={value} format={format} /></p>
+      <div className="mt-0.5 flex min-h-5 items-center">{foot}</div>
     </div>
   );
 }
@@ -149,8 +148,8 @@ function KpiCell({ label, metric, value, format, foot }: {
 /** A book's figures side by side on hairline rules: the dashboard's ledger. */
 function Ledger({ title, color, children }: { title: string; color: string; children: ReactNode }) {
   return (
-    <section data-tile className="min-w-0 rounded-md border border-line bg-surface shadow-card">
-      <p className="flex items-center gap-2 border-b border-line px-5 py-2 text-xs font-medium text-fg-2">
+    <section data-tile className="min-w-0 rounded-md border border-line bg-surface">
+      <p className="flex items-center gap-2 border-b border-line px-4 py-1.5 text-xs font-medium text-fg-2">
         <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden />{title}
       </p>
       <div className="grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">{children}</div>
@@ -201,15 +200,15 @@ function StateText({ s }: { s: string | null }) {
   );
 }
 
-const TH = "whitespace-nowrap border-b border-line-strong bg-surface-sunken px-2.5 py-2 text-[11px] font-semibold text-fg-2";
-const TD = "border-b border-line px-2.5 py-2 text-[13px]";
-const TOT = "border-t border-line-strong bg-surface-sunken px-2.5 py-2 text-[13px] font-semibold";
+const TH = "whitespace-nowrap border-b border-line-strong bg-surface-sunken px-2.5 py-1.5 text-[11px] font-semibold text-fg-2";
+const TD = "border-b border-line px-2.5 py-1.5 text-[13px]";
+const TOT = "border-t border-line-strong bg-surface-sunken px-2.5 py-1.5 text-[13px] font-semibold";
 const ROW = "cursor-pointer transition-colors duration-150 hover:bg-surface-hover";
 
 /* ============================================================ narrative */
 
 /** The period in a few sentences, written from the numbers on the page. */
-function Narrative({ d, showC, showR, periodLabel }: { d: Data; showC: boolean; showR: boolean; periodLabel: string }) {
+function Narrative({ d, showC, showR, periodFor, periodIn }: { d: Data; showC: boolean; showR: boolean; periodFor: string; periodIn: string }) {
   const lines: ReactNode[] = [];
   const pr = d.kpis.payment_rate;
   if (showC && pr && pr.value !== null) {
@@ -219,7 +218,7 @@ function Narrative({ d, showC, showR, periodLabel }: { d: Data; showC: boolean; 
   }
   if (showC && d.kpis.collected) {
     const off = d.strategies.filter((s) => s.state === "off_track");
-    lines.push(<><b>{fmtK(d.kpis.collected.value ?? 0)}</b> collected in the {periodLabel}
+    lines.push(<><b>{fmtK(d.kpis.collected.value ?? 0)}</b> collected {periodIn}
       {off.length ? <>; {off.length === 1 ? <><b>{off[0].name}</b> is</> : <><b>{off.length} strategies</b> are</>} below target</> : <>; every strategy is at or near target</>}.</>);
   }
   if (showR && d.kpis.recovered && d.kpis.remaining) {
@@ -229,8 +228,8 @@ function Narrative({ d, showC, showR, periodLabel }: { d: Data; showC: boolean; 
   }
   if (!lines.length) return null;
   return (
-    <section data-tile className="rounded-md border border-line bg-white px-4 py-3 shadow-card">
-      <p className="mb-1.5 text-[11px] font-semibold text-fg-3">Summary for the {periodLabel}</p>
+    <section data-tile className="rounded-md border border-line bg-white px-4 py-2.5">
+      <p className="mb-1.5 text-[11px] font-semibold text-fg-3">Summary for {periodFor}</p>
       <ul className="grid gap-x-8 gap-y-1.5 text-[13px] leading-5 text-fg-2 lg:grid-cols-3 [&_b]:font-semibold [&_b]:text-fg">
         {lines.map((l, i) => <li key={i} className="flex gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-line-strong" /><span>{l}</span></li>)}
       </ul>
@@ -253,10 +252,11 @@ function Skeleton() {
 
 /* ============================================================ page */
 
-function Slicer({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="flex items-center gap-2"><span className="whitespace-nowrap text-[11px] font-medium text-fg-3">{label}</span>{children}</div>;
+/** A labelled filter field. Every filter is the same control at the same height. */
+function FilterField({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="grid gap-1"><span className="text-2xs font-medium text-fg-3">{label}</span>{children}</label>;
 }
-const ITEM = "h-8 cursor-pointer px-3";
+const FIELD = "w-44 [&_select]:h-8 [&_select]:cursor-pointer";
 
 export default function Dashboard() {
   const { me, can } = useSession();
@@ -264,13 +264,19 @@ export default function Dashboard() {
   const [product, setProduct] = useState("");
   const [process, setProcess] = useState<Process>("all");
   const [period, setPeriod] = useState("30");
+  const today = new Date().toISOString().slice(0, 10);
+  const [from, setFrom] = useState(() => new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10));
+  const [to, setTo] = useState(today);
+  const custom = period === "custom";
+  const rangeOk = !custom || (Boolean(from && to) && from <= to && from <= today);
   const [mine, setMine] = useState(false);
   const [hoverWeek, setHoverWeek] = useState<number | null>(null);
   const [heatMetric, setHeatMetric] = useState<"collected" | "recovered">("collected");
   const { run, busy } = useAction();
-  const qs = useMemo(() => new URLSearchParams({ product, process, period, mine: String(mine) }).toString(), [product, process, period, mine]);
+  const qs = useMemo(() => new URLSearchParams({ product, process, mine: String(mine),
+    ...(custom ? (rangeOk ? { start: from, end: to } : {}) : { period }) }).toString(),
+  [product, process, period, mine, custom, from, to, rangeOk]);
   const { data, error, loading, reload } = useApi<Data>(`/overview?${qs}`, [qs]);
-  const [asOf] = useState(() => new Date().toISOString());
   const page = useRef<HTMLDivElement>(null);
   useEntrance(page, !!data);
   const onHover = useCallback((i: number | null) => setHoverWeek(i), []);
@@ -278,7 +284,10 @@ export default function Dashboard() {
   const showC = process !== "recovery";
   const showR = process !== "collections";
   const filtered = product || process !== "all" || period !== "30" || mine;
-  const periodLabel = `last ${period} days`;
+  const rangeText = `${dateOnly(from)} – ${dateOnly(to)}`;
+  const periodLabel = custom ? rangeText : `last ${period} days`;
+  const periodFor = custom ? rangeText : `the last ${period} days`;
+  const periodIn = custom ? `between ${dateOnly(from)} and ${dateOnly(to)}` : `in the last ${period} days`;
   const metric = showC && showR ? heatMetric : showC ? "collected" : "recovered";
   const colorOf = useCallback((n: FlowNode) => OUT[n.id] ?? (n.process === "recovery" ? REC : COLL), []);
 
@@ -300,50 +309,47 @@ export default function Dashboard() {
     <div className="min-h-full bg-app">
       {/* Report header and filters */}
       <div className="sticky top-0 z-20 border-b border-line bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 pb-2.5 pt-4">
-          <div>
-            <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-fg">Collections and recovery</h1>
-            <p className="text-xs text-fg-3">{CLIENT_BANK} · data as of {timeOnly(asOf)} today{loading && data ? " · updating" : ""}</p>
-          </div>
+        <div className="flex items-center justify-between gap-3 px-6 pb-3 pt-4">
+          <h1 className="text-[20px] font-semibold leading-7 tracking-[-0.01em] text-fg">Dashboard</h1>
           {can("export_reports") && <Button size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={busy === "x"}
             onClick={() => run("x", () => api.download("/reports/portfolio.csv", "portfolio.csv"), "Portfolio report downloaded.")}>Export report</Button>}
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line px-6 py-2.5" role="group" aria-label="Filters">
-          <Slicer label="Card business">
-            <Select className="w-52 [&_select]:h-8 [&_select]:cursor-pointer" value={product} onChange={setProduct}
+        <div className="flex flex-wrap items-end gap-3 px-6 pb-3" role="group" aria-label="Filters">
+          <FilterField label="Card business">
+            <Select className={FIELD} value={product} onChange={setProduct}
               options={[{ value: "", label: "All card businesses" }, ...(data?.filters.businesses ?? []).map((b) => ({ value: b, label: b }))]} />
-          </Slicer>
-          <Slicer label="Process">
-            <ToggleGroup type="single" value={process} onValueChange={(v) => v && setProcess(v as Process)} aria-label="Process">
-              <ToggleGroupItem value="all" className={ITEM}>All</ToggleGroupItem>
-              <ToggleGroupItem value="collections" className={ITEM}>Collections</ToggleGroupItem>
-              <ToggleGroupItem value="recovery" className={ITEM}>Recovery</ToggleGroupItem>
-            </ToggleGroup>
-          </Slicer>
-          <Slicer label="Period">
-            <ToggleGroup type="single" value={period} onValueChange={(v) => v && setPeriod(v)} aria-label="Period">
-              <ToggleGroupItem value="30" className={ITEM}>30 days</ToggleGroupItem>
-              <ToggleGroupItem value="90" className={ITEM}>90 days</ToggleGroupItem>
-              <ToggleGroupItem value="180" className={ITEM}>180 days</ToggleGroupItem>
-            </ToggleGroup>
-          </Slicer>
+          </FilterField>
+          <FilterField label="Process">
+            <Select className={FIELD} value={process} onChange={(v) => setProcess(v as Process)} options={[
+              { value: "all", label: "All processes" }, { value: "collections", label: "Collections" }, { value: "recovery", label: "Recovery" }]} />
+          </FilterField>
+          <FilterField label="Period">
+            <Select className={FIELD} value={period} onChange={setPeriod} options={[
+              { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }, { value: "180", label: "Last 180 days" },
+              { value: "custom", label: "Custom range" }]} />
+          </FilterField>
+          {custom && (
+            <>
+              <FilterField label="From">
+                <input id="period-from" type="date" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)}
+                  className={clsx(inputCls, "h-8 w-[9.5rem]")} />
+              </FilterField>
+              <FilterField label="To">
+                <input id="period-to" type="date" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)}
+                  className={clsx(inputCls, "h-8 w-[9.5rem]")} />
+              </FilterField>
+            </>
+          )}
           {strategist && (
-            <Slicer label="Strategies">
-              <ToggleGroup type="single" value={mine ? "mine" : "all"} onValueChange={(v) => v && setMine(v === "mine")} aria-label="Strategies">
-                <ToggleGroupItem value="all" className={ITEM}>All</ToggleGroupItem>
-                <ToggleGroupItem value="mine" className={ITEM}>Mine</ToggleGroupItem>
-              </ToggleGroup>
-            </Slicer>
+            <FilterField label="Strategies">
+              <Select className={FIELD} value={mine ? "mine" : "all"} onChange={(v) => setMine(v === "mine")}
+                options={[{ value: "all", label: "All strategies" }, { value: "mine", label: "My strategies" }]} />
+            </FilterField>
           )}
           {filtered && (
-            <button type="button" onClick={() => { setProduct(""); setProcess("all"); setPeriod("30"); setMine(false); }}
-              className="inline-flex cursor-pointer items-center gap-1 rounded text-xs font-medium text-primary-500 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <RotateCcw className="h-3 w-3" />Clear filters</button>
+            <Button size="sm" variant="ghost" icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={() => { setProduct(""); setProcess("all"); setPeriod("30"); setMine(false); }}>Reset</Button>
           )}
-          <span className="ml-auto flex items-center gap-3 text-[11px] text-fg-3" aria-hidden>
-            {showC && <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: COLL }} />Collections</span>}
-            {showR && <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: REC }} />Recovery</span>}
-          </span>
         </div>
       </div>
 
@@ -354,8 +360,7 @@ export default function Dashboard() {
             {showC && (
               <Ledger title="Collections" color={COLL}>
                 {data.kpis.collections_accounts && (
-                  <KpiCell label="Accounts in collections" metric="accounts_imported" value={data.kpis.collections_accounts.value ?? 0} format={fmtNum}
-                    foot={<span className="text-2xs text-fg-3"><span className="num font-medium text-fg-2">{num(data.kpis.collections_accounts.sub ?? 0)}</span> in a strategy</span>} />
+                  <KpiCell label="Accounts in collections" metric="accounts_imported" value={data.kpis.collections_accounts.value ?? 0} format={fmtNum} />
                 )}
                 {data.kpis.collected && (
                   <KpiCell label={`Collected, ${periodLabel}`} metric="recovered" value={data.kpis.collected.value ?? 0} format={fmtK}
@@ -389,18 +394,17 @@ export default function Dashboard() {
           {/* Flow and attention */}
           <div className="grid gap-3 xl:grid-cols-3">
             <Tile title="Account flow" metric="routing_share" className="xl:col-span-2"
-              subtitle="Each book, where its accounts went, and what happened to the accounts in a strategy. Every number is a count of accounts."
               figure={<Figure value={num(data.flow.links.filter((l) => l.source === "c_book" || l.source === "r_book").reduce((t, l) => t + l.value, 0))} label="accounts" />}
               table={{ columns: ["From", "To", "Accounts"], rows: data.flow.links.map((l) => [
                 data.flow.nodes.find((n) => n.id === l.source)?.label ?? l.source, data.flow.nodes.find((n) => n.id === l.target)?.label ?? l.target, l.value]) }}>
               <Sankey nodes={data.flow.nodes} links={data.flow.links} colorOf={colorOf} format={fmtNum} height={Math.max(300, data.flow.nodes.length * 22)} />
             </Tile>
-            <Tile title="Needs attention" subtitle="Most serious first" figure={<Figure value={num(data.exceptions.length)} label="items" />}
+            <Tile title="Needs attention" figure={<Figure value={num(data.exceptions.length)} label="items" />}
               table={{ columns: ["Severity", "Item", "Count"], rows: data.exceptions.map((x) => [x.severity, x.title, x.count]) }}>
-              <ul className="space-y-1.5">
+              <ul className="-mx-4 divide-y divide-line border-y border-line">
                 {data.exceptions.slice(0, 7).map((x, i) => (
                   <li key={i}>
-                    <Link to={x.link} className="flex items-start gap-2.5 rounded-md border border-line px-2.5 py-2 transition-colors duration-150 hover:border-line hover:bg-surface-hover">
+                    <Link to={x.link} className="flex items-start gap-2.5 px-4 py-2 transition-colors duration-150 hover:bg-surface-hover">
                       <span className={clsx("mt-[5px] h-2 w-2 shrink-0 rounded-full",
                         x.severity === "Critical" ? "bg-bad" : x.severity === "High" ? "bg-serious" : x.severity === "Medium" ? "bg-warn" : "bg-line-strong")} />
                       <span className="min-w-0 flex-1">
@@ -413,19 +417,19 @@ export default function Dashboard() {
                     </Link>
                   </li>
                 ))}
-                {!data.exceptions.length && <li className="py-4 text-sm text-fg-3">Nothing needs attention.</li>}
+                {!data.exceptions.length && <li className="px-4 py-4 text-sm text-fg-3">Nothing needs attention.</li>}
               </ul>
             </Tile>
           </div>
 
-          <Narrative d={data} showC={showC} showR={showR} periodLabel={periodLabel} />
+          <Narrative d={data} showC={showC} showR={showR} periodFor={periodFor} periodIn={periodIn} />
 
           {/* Trends, sharing one hover week */}
           <div className={clsx("grid gap-3 lg:grid-cols-2", showC && showR ? "xl:grid-cols-3" : "")}>
             {showC && (() => {
               const w = weekly("collections");
               return (
-                <Tile title="Collected by week" subtitle="Payments on accounts in a strategy" figure={<Figure value={fmtK(w.total)} label="12 weeks" />}
+                <Tile title="Collected by week" figure={<Figure value={fmtK(w.total)} label="12 weeks" />}
                   table={{ columns: ["Week of", "Collected"], rows: data.cash_by_week.map((x) => [weekLabel(x.week), money(x.collections ?? 0)]) }}>
                   <TimeSeries weeks={data.weeks} format={fmtK} hover={hoverWeek} onHover={onHover} emptyText="No payments in these 12 weeks"
                     reference={w.avg ? { label: "Weekly average", value: w.avg } : undefined}
@@ -436,7 +440,7 @@ export default function Dashboard() {
             {showR && (() => {
               const w = weekly("recovery");
               return (
-                <Tile title="Recovered by week" subtitle="Payments on recovery accounts" figure={<Figure value={fmtK(w.total)} label="12 weeks" />}
+                <Tile title="Recovered by week" figure={<Figure value={fmtK(w.total)} label="12 weeks" />}
                   table={{ columns: ["Week of", "Recovered"], rows: data.cash_by_week.map((x) => [weekLabel(x.week), money(x.recovery ?? 0)]) }}>
                   <TimeSeries weeks={data.weeks} format={fmtK} hover={hoverWeek} onHover={onHover} emptyText="No payments in these 12 weeks"
                     reference={w.avg ? { label: "Weekly average", value: w.avg } : undefined}
@@ -445,7 +449,7 @@ export default function Dashboard() {
               );
             })()}
             {showC && (
-              <Tile title="Payment rate, treated against control" metric="lift" subtitle="Shaded gap is the lift. Weeks under 10 treated accounts omitted"
+              <Tile title="Payment rate, treated against control" metric="lift" subtitle="Weeks with under 10 treated accounts are left out"
                 figure={data.kpis.payment_rate && <Figure value={pp(data.kpis.payment_rate.lift)} label="over no contact" />}
                 table={{ columns: ["Decision week", "Treated", "Control"], rows: data.rate_by_week.map((x) => [weekLabel(x.week), x.treated === null ? "—" : pct(x.treated), x.control === null ? "—" : pct(x.control)]) }}>
                 <TimeSeries weeks={data.weeks} format={fmtPct} hover={hoverWeek} onHover={onHover} band={["t", "k"]} emptyText="Not enough treated accounts per week yet"
@@ -458,7 +462,7 @@ export default function Dashboard() {
           {/* Heatmap and balances */}
           <div className="grid gap-3 xl:grid-cols-3">
             <Tile title={metric === "collected" ? "Weekly collections by card business" : "Weekly recoveries by card business"} className="xl:col-span-2"
-              subtitle="Darker cells are bigger weeks; the right-hand column is the 12-week total"
+
               table={{ columns: ["Card business", ...data.weeks.map(weekLabel), "Total"], rows: data.heatmap.map((h) => [h.business, ...h[metric].map((v) => Math.round(v)), Math.round(h[metric].reduce((a, b) => a + b, 0))]) }}
               actions={showC && showR ? (
                 <ToggleGroup type="single" value={heatMetric} onValueChange={(v) => v && setHeatMetric(v as "collected" | "recovered")} aria-label="Heatmap measure">
@@ -468,7 +472,7 @@ export default function Dashboard() {
               <Heatmap weeks={data.weeks} color={metric === "collected" ? "#0058ab" : "#d9731f"} format={fmtK}
                 rows={data.heatmap.map((h) => ({ label: h.business, values: h[metric] }))} />
             </Tile>
-            <Tile title="Balance by card business" subtitle="Collections balance and what remains to recover"
+            <Tile title="Balance by card business"
               table={{ columns: ["Card business", "Collections balance", "Recovery remaining"], rows: data.businesses.map((b) => [b.business, money(b.collections_balance), money(b.remaining)]) }}>
               <ul className="space-y-3.5 pt-1">
                 {data.businesses.map((b) => {
@@ -486,7 +490,7 @@ export default function Dashboard() {
           </div>
 
           {/* Matrices */}
-          <Tile title="Card business summary" subtitle={`Flows for the ${periodLabel}; balances as they stand today. Select a row to filter the page`}
+          <Tile title="Card business summary" subtitle={`Flows for ${periodFor}; balances as of today`}
             table={{ columns: ["Card business", "Collections accounts", "Balance", "Delinquent amount", "Collected", "Recovery accounts", "Recovered", "Remaining"],
               rows: data.businesses.map((b) => [b.business, b.collections_accounts, Math.round(b.collections_balance), Math.round(b.past_due), Math.round(b.collected),
                 b.charged_off_accounts, Math.round(b.recovered), Math.round(b.remaining)]) }}>
@@ -541,7 +545,7 @@ export default function Dashboard() {
           </Tile>
 
           {showC && (
-            <Tile title="Strategy performance" metric="lift" subtitle="Payment rate against target: bands show off track, watch (within 5 points) and on track; the tick is the target"
+            <Tile title="Strategy performance" metric="lift"
               actions={<Link to="/analytics" className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary-500 hover:underline">Details <ArrowRight className="h-3 w-3" /></Link>}
               table={{ columns: ["Strategy", "Status", "Treated", "Payment rate", "Target", "No contact", "Lift over no contact", "State"], rows: data.strategies.map((s) => [
                 s.name, s.status, s.treated, s.payment_rate === null ? "—" : pct(s.payment_rate), pct(s.target, 0), s.control_rate === null ? "—" : pct(s.control_rate),
@@ -579,7 +583,7 @@ export default function Dashboard() {
           )}
 
           {strategist && data.insights.length > 0 && (
-            <Tile title="Insights from your executive" subtitle="Proposed changes to your strategies">
+            <Tile title="Insights from your executive">
               <div className="grid gap-3 xl:grid-cols-2">{data.insights.map((i) => <InsightCard key={i.insight_id} i={i} onDone={reload} compact />)}</div>
             </Tile>
           )}

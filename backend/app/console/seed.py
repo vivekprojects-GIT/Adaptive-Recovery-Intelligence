@@ -155,7 +155,15 @@ def ensure_console(db: Session) -> None:
                      ("recovery_accounts", "account_number", "VARCHAR(64)"),
                      ("strategies", "target_query", "TEXT"),
                      ("strategies", "min_delinquencies", "INTEGER"),
-                     ("strategies", "max_delinquencies", "INTEGER")]
+                     ("strategies", "max_delinquencies", "INTEGER"),
+                     ("treatment_meta", "review", "VARCHAR(12)"),
+                     ("treatment_meta", "pending_change", "TEXT"),
+                     ("treatment_meta", "submitted_by", "VARCHAR(20)"),
+                     ("treatment_meta", "submitted_at", "VARCHAR(32)"),
+                     ("treatment_meta", "reviewed_by", "VARCHAR(20)"),
+                     ("treatment_meta", "reviewed_at", "VARCHAR(32)"),
+                     ("treatment_meta", "review_note", "TEXT"),
+                     ("treatment_meta", "approved_by", "VARCHAR(20)")]
     try:
         for table, column, ddl in added_columns:
             cols = {r[1] for r in db.execute(text(f"PRAGMA table_info({table})"))}
@@ -176,6 +184,9 @@ def ensure_console(db: Session) -> None:
                      ("Small-business loan", "Small Business Card")):
         db.query(models.Customer).filter(models.Customer.product == old).update(
             {models.Customer.product: new}, synchronize_session=False)
+    # S2 renamed from "In-app nudge" (Dec 2026). Past decisions keep the name they were made under.
+    db.query(models.Strategy).filter(models.Strategy.code == "S2", models.Strategy.name == "In-app nudge").update(
+        {models.Strategy.name: "In-app notification"}, synchronize_session=False)
     _bank_workbook(db)
     for uid, (old, new, email) in STAFF_RENAMED.items():
         u = db.get(User, uid)

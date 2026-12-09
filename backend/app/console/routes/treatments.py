@@ -97,6 +97,13 @@ class TreatmentIn(BaseModel):
     cost: float = Field(0.0, ge=0, le=500)
     human_review: bool = False
     rules: dict = {}
+    # False saves a draft. A change to an approved treatment always goes for approval.
+    submit: bool = True
+
+
+class ReviewIn(BaseModel):
+    decision: str = Field(pattern="^(approve|decline)$")
+    note: str = Field("", max_length=500)
 
 
 def _playbook_call(fn, *args, status: int = 400):
@@ -108,27 +115,49 @@ def _playbook_call(fn, *args, status: int = 400):
         raise HTTPException(400, "A rule has an invalid value.")
 
 
+def _body(body: TreatmentIn) -> dict:
+    return body.model_dump(exclude={"submit"})
+
+
 @router.post("/treatments")
 def create_treatment(body: TreatmentIn, user: User = Depends(require("manage_treatments")),
                      db: Session = Depends(get_db)):
-    return _playbook_call(playbook.create, db, body.model_dump(), user.user_id)
+    return _playbook_call(playbook.create, db, _body(body), user.user_id, body.submit)
 
 
 @router.put("/treatments/{code}")
 def update_treatment(code: str, body: TreatmentIn, user: User = Depends(require("manage_treatments")),
                      db: Session = Depends(get_db)):
-    return _playbook_call(playbook.update, db, code, body.model_dump(), user.user_id)
+    return _playbook_call(playbook.update, db, code, _body(body), user.user_id, body.submit)
+
+
+@router.post("/treatments/{code}/submit")
+def submit_treatment(code: str, user: User = Depends(require("manage_treatments")), db: Session = Depends(get_db)):
+    return _playbook_call(playbook.submit, db, code, user.user_id, status=409)
+
+
+@router.post("/treatments/{code}/withdraw")
+def withdraw_treatment(code: str, user: User = Depends(require("manage_treatments")),
+                       db: Session = Depends(get_db)):
+    return _playbook_call(playbook.withdraw, db, code, user.user_id, status=409)
 
 
 @router.post("/treatments/{code}/retire")
 def retire_treatment(code: str, user: User = Depends(require("manage_treatments")), db: Session = Depends(get_db)):
-    return _playbook_call(playbook.set_status, db, code, "Retired", user.user_id, status=409)
+    return _playbook_call(playbook.retire, db, code, user.user_id, status=409)
 
 
 @router.post("/treatments/{code}/activate")
 def activate_treatment(code: str, user: User = Depends(require("manage_treatments")),
                        db: Session = Depends(get_db)):
-    return _playbook_call(playbook.set_status, db, code, "Active", user.user_id, status=409)
+    """Asks for a retired treatment to come back; an Executive approves it."""
+    return _playbook_call(playbook.request_reactivation, db, code, user.user_id, status=409)
+
+
+@router.post("/treatments/{code}/review")
+def review_treatment(code: str, body: ReviewIn, user: User = Depends(require("approve_treatments")),
+                     db: Session = Depends(get_db)):
+    return _playbook_call(playbook.review, db, code, body.decision, body.note, user.user_id, status=409)
 
 
 @router.delete("/treatments/{code}")

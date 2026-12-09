@@ -99,9 +99,22 @@ def _name(db: Session, user_id: str | None) -> str | None:
     return u.name if u else user_id
 
 
+def _payload(s: models.Strategy, m: TreatmentMeta) -> dict:
+    return {"name": s.name, "kind": m.kind, "channel": s.channel, "offer": s.offer, "timing": s.timing,
+            "cost": s.cost_per_contact, "human_review": bool(m.human_review), "rules": json.loads(m.rules or "{}")}
+
+
 def serialize(db: Session, s: models.Strategy, m: TreatmentMeta | None) -> dict:
     rules = json.loads(m.rules) if m else BUILTIN_TREATMENTS.get(s.code, {}).get("rules", {})
     n = s.hist_successes + s.hist_failures
+    pending = None
+    if m and m.pending_change:
+        p = json.loads(m.pending_change)
+        current = _payload(s, m)
+        p["eligibility_rule"] = describe_rules(p.get("rules") or {})
+        p["changed"] = [k for k in ("name", "kind", "channel", "offer", "timing", "cost", "human_review", "rules")
+                        if p.get(k) != current[k]]
+        pending = p
     return {
         "code": s.code, "name": s.name, "channel": s.channel, "offer": s.offer, "timing": s.timing,
         "eligibility_rule": describe_rules(rules), "rules": rules, "cost": s.cost_per_contact,
@@ -110,6 +123,13 @@ def serialize(db: Session, s: models.Strategy, m: TreatmentMeta | None) -> dict:
         "status": m.status if m else "Active", "human_review": bool(m and m.human_review),
         "version": m.version if m else 1, "builtin": bool(m and m.builtin),
         "updated_by": _name(db, m.updated_by) if m else None, "updated_at": m.updated_at if m else None,
+        "created_by": _name(db, m.created_by) if m else None,
+        "review": m.review if m else None, "pending_change": pending,
+        "submitted_by": _name(db, m.submitted_by) if m else None,
+        "submitted_by_id": m.submitted_by if m else None, "submitted_at": m.submitted_at if m else None,
+        "reviewed_by": _name(db, m.reviewed_by) if m else None, "reviewed_at": m.reviewed_at if m else None,
+        "review_note": m.review_note if m else None,
+        "approved_by": _name(db, m.approved_by) if m else None,
         "usage": usage(db, s.code),
     }
 
@@ -156,32 +176,53 @@ def _next_code(db: Session) -> str:
     return f"S{max(nums + [0]) + 1}"
 
 
-def create(db: Session, payload: dict, actor: str) -> dict:
+def _get(db: Session, code: str) -> tuple[models.Strategy, TreatmentMeta]:
+    s = db.get(models.Strategy, code)
+    m = db.get(TreatmentMeta, code)
+    if not s or not m:
+        raise PlaybookError("Treatment not found.")
+    return s, m
+
+
+def _done(db: Session, s: models.Strategy, m: TreatmentMeta, **extra) -> dict:
+    db.commit()
+    refresh_cache(db)
+    return {**serialize(db, s, m), **extra}
+
+
+def _submit(m: TreatmentMeta, review: str, actor: str) -> None:
+    m.review, m.submitted_by, m.submitted_at = review, actor, now()
+    m.reviewed_by = m.reviewed_at = m.review_note = None
+
+
+def create(db: Session, payload: dict, actor: str, submit: bool = True) -> dict:
+    """A new treatment starts as a draft, or goes straight to an Executive when
+    submitted. Strategies cannot choose it until it is approved."""
     _validate(payload)
     rules = _clean_rules(payload.get("rules") or {})
     code = _next_code(db)
-    db.add(models.Strategy(code=code, name=payload["name"].strip(), channel=payload["channel"].strip(),
-                           offer=payload["offer"].strip(), timing=(payload.get("timing") or "Day 1").strip(),
-                           eligibility_rule=describe_rules(rules), cost_per_contact=float(payload.get("cost") or 0),
-                           hist_successes=0, hist_failures=0))
-    db.add(TreatmentMeta(code=code, kind=payload["kind"], rules=json.dumps(rules),
-                         human_review=bool(payload.get("human_review")), created_by=actor, updated_by=actor,
-                         updated_at=now()))
-    audit(db, actor, "CREATE", "treatment", code, f"Added treatment {code} {payload['name'].strip()}")
-    db.commit()
-    refresh_cache(db)
-    return serialize(db, db.get(models.Strategy, code), db.get(TreatmentMeta, code))
+    s = models.Strategy(code=code, name=payload["name"].strip(), channel=payload["channel"].strip(),
+                        offer=payload["offer"].strip(), timing=(payload.get("timing") or "Day 1").strip(),
+                        eligibility_rule=describe_rules(rules), cost_per_contact=float(payload.get("cost") or 0),
+                        hist_successes=0, hist_failures=0)
+    m = TreatmentMeta(code=code, kind=payload["kind"], rules=json.dumps(rules), status="Draft",
+                      human_review=bool(payload.get("human_review")), created_by=actor, updated_by=actor,
+                      updated_at=now())
+    if submit:
+        m.status = "In review"
+        _submit(m, "new", actor)
+    db.add(s)
+    db.add(m)
+    audit(db, actor, "CREATE", "treatment", code,
+          f"{'Submitted new' if submit else 'Drafted'} treatment {code} {s.name}" + (" for approval" if submit else ""))
+    return _done(db, s, m)
 
 
 MATERIAL = ("kind", "channel", "rules", "human_review")
 
 
-def update(db: Session, code: str, payload: dict, actor: str) -> dict:
-    s = db.get(models.Strategy, code)
-    m = db.get(TreatmentMeta, code)
-    if not s or not m:
-        raise PlaybookError("Treatment not found.")
-    _validate(payload)
+def _apply(db: Session, s: models.Strategy, m: TreatmentMeta, payload: dict, actor: str,
+           bump: bool = True) -> list[str]:
     rules = _clean_rules(payload.get("rules") or {})
     before = {"kind": m.kind, "channel": s.channel, "rules": json.loads(m.rules), "human_review": m.human_review}
     after = {"kind": payload["kind"], "channel": payload["channel"].strip(), "rules": rules,
@@ -192,52 +233,133 @@ def update(db: Session, code: str, payload: dict, actor: str) -> dict:
     s.cost_per_contact = float(payload.get("cost") or 0)
     s.eligibility_rule = describe_rules(rules)
     m.kind, m.rules, m.human_review = after["kind"], json.dumps(rules), after["human_review"]
-    if material:
+    if material and bump:
         m.version += 1
     m.updated_by, m.updated_at = actor, now()
-    u = usage(db, code)
-    note = (f" - v{m.version}; applies to the next wave of {u['live_strategies']} live strateg"
-            f"{'y' if u['live_strategies'] == 1 else 'ies'}") if material and u["live_strategies"] else (
-        f" - v{m.version}" if material else "")
-    audit(db, actor, "UPDATE", "treatment", code, f"Edited treatment {code}{note}",
-          {"material": material, "before": before, "after": after})
-    db.commit()
-    refresh_cache(db)
+    return material
+
+
+def update(db: Session, code: str, payload: dict, actor: str, submit: bool = True) -> dict:
+    """Edit a draft directly. A change to an approved treatment is proposed, and
+    the treatment keeps working unchanged until an Executive approves it."""
+    s, m = _get(db, code)
+    _validate(payload)
+    clean = {**payload, "rules": _clean_rules(payload.get("rules") or {})}
+    if m.status in ("Draft", "In review"):
+        _apply(db, s, m, clean, actor, bump=False)
+        if submit and m.status == "Draft":
+            m.status = "In review"
+            _submit(m, "new", actor)
+        audit(db, actor, "UPDATE", "treatment", code,
+              f"Edited {m.status.lower()} treatment {code}" + (" and submitted it for approval" if submit and m.review == "new" else ""))
+        return _done(db, s, m)
+    if m.status == "Retired":
+        raise PlaybookError("Ask for the treatment to be reactivated before changing it.")
+    m.pending_change = json.dumps({k: clean[k] for k in ("name", "kind", "channel", "offer", "timing", "cost",
+                                                         "human_review", "rules")})
+    _submit(m, "change", actor)
     out = serialize(db, s, m)
-    out["material_change"] = bool(material)
-    return out
-
-
-def set_status(db: Session, code: str, status: str, actor: str) -> dict:
-    m = db.get(TreatmentMeta, code)
-    if not m:
-        raise PlaybookError("Treatment not found.")
-    if status == "Retired":
-        active = [c for c in db.query(TreatmentMeta).filter(TreatmentMeta.status == "Active")]
-        if len(active) <= 1:
-            raise PlaybookError("At least one treatment must stay active.")
-    m.status, m.updated_by, m.updated_at = status, actor, now()
+    if not out["pending_change"]["changed"]:
+        db.rollback()
+        raise PlaybookError("Nothing has changed.")
     audit(db, actor, "UPDATE", "treatment", code,
-          f"{'Retired' if status == 'Retired' else 'Reactivated'} treatment {code}")
-    db.commit()
-    refresh_cache(db)
-    return serialize(db, db.get(models.Strategy, code), m)
+          f"Proposed a change to treatment {code} ({', '.join(out['pending_change']['changed'])}) for approval")
+    return _done(db, s, m)
+
+
+def submit(db: Session, code: str, actor: str) -> dict:
+    s, m = _get(db, code)
+    if m.status != "Draft":
+        raise PlaybookError("Only a draft can be submitted.")
+    m.status = "In review"
+    _submit(m, "new", actor)
+    audit(db, actor, "UPDATE", "treatment", code, f"Submitted treatment {code} for approval")
+    return _done(db, s, m)
+
+
+def withdraw(db: Session, code: str, actor: str) -> dict:
+    s, m = _get(db, code)
+    if not m.review:
+        raise PlaybookError("Nothing is waiting for approval.")
+    if m.submitted_by and m.submitted_by != actor:
+        raise PlaybookError("Only the person who submitted it can withdraw it.")
+    what = {"new": "submission", "change": "proposed change", "reactivate": "reactivation request"}[m.review]
+    if m.review == "new":
+        m.status = "Draft"
+    m.review = m.pending_change = None
+    audit(db, actor, "UPDATE", "treatment", code, f"Withdrew the {what} for treatment {code}")
+    return _done(db, s, m)
+
+
+def request_reactivation(db: Session, code: str, actor: str) -> dict:
+    s, m = _get(db, code)
+    if m.status != "Retired":
+        raise PlaybookError("Only a retired treatment can be reactivated.")
+    if m.review:
+        raise PlaybookError("A request is already waiting for approval.")
+    _submit(m, "reactivate", actor)
+    audit(db, actor, "UPDATE", "treatment", code, f"Asked for treatment {code} to be reactivated")
+    return _done(db, s, m)
+
+
+def retire(db: Session, code: str, actor: str) -> dict:
+    """Stopping a treatment takes effect at once: no approval needed to be safer."""
+    s, m = _get(db, code)
+    if m.status != "Active":
+        raise PlaybookError("Only an active treatment can be retired.")
+    if db.query(TreatmentMeta).filter(TreatmentMeta.status == "Active").count() <= 1:
+        raise PlaybookError("At least one treatment must stay active.")
+    dropped = m.review == "change"
+    m.status, m.updated_by, m.updated_at = "Retired", actor, now()
+    m.review = m.pending_change = None
+    audit(db, actor, "UPDATE", "treatment", code,
+          f"Retired treatment {code}" + (" and dropped its proposed change" if dropped else ""))
+    return _done(db, s, m)
+
+
+def review(db: Session, code: str, decision: str, note: str, actor: str) -> dict:
+    """An Executive approves or declines what is waiting. Nobody approves their own."""
+    s, m = _get(db, code)
+    if not m.review:
+        raise PlaybookError("Nothing is waiting for approval.")
+    if actor in (m.submitted_by, m.created_by if m.review == "new" else None):
+        raise PlaybookError("You can't approve a treatment you submitted.")
+    note = (note or "").strip()
+    if decision == "decline" and not note:
+        raise PlaybookError("Give a reason for declining.")
+    what = {"new": "new treatment", "change": "change to treatment", "reactivate": "reactivation of treatment"}[m.review]
+    extra: dict = {}
+    if decision == "approve":
+        if m.review == "new":
+            m.status, m.approved_by = "Active", actor
+        elif m.review == "change":
+            material = _apply(db, s, m, json.loads(m.pending_change), m.submitted_by or actor)
+            extra = {"material_change": bool(material)}
+        else:
+            m.status, m.approved_by = "Active", actor
+    elif decision == "decline":
+        if m.review == "new":
+            m.status = "Draft"
+    else:
+        raise PlaybookError("Decision must be approve or decline.")
+    m.review = m.pending_change = None
+    m.reviewed_by, m.reviewed_at, m.review_note = actor, now(), note or None
+    verb = "Approved" if decision == "approve" else "Declined"
+    audit(db, actor, "APPROVE" if decision == "approve" else "REJECT", "treatment", code,
+          f"{verb} {what} {code}" + (f": {note}" if note else ""))
+    return _done(db, s, m, **extra)
 
 
 def delete(db: Session, code: str, actor: str) -> dict:
-    s = db.get(models.Strategy, code)
-    m = db.get(TreatmentMeta, code)
-    if not s:
-        raise PlaybookError("Treatment not found.")
+    s, m = _get(db, code)
+    if m.status not in ("Draft", "In review") or m.approved_by or m.builtin:
+        raise PlaybookError(f"{code} has been approved for use. Retire it instead, so its history is kept.")
     u = usage(db, code)
     if not u["deletable"]:
-        where = ", ".join(x["campaign_id"] for x in u["strategies"]) or "past decisions"
-        raise PlaybookError(f"{code} is referenced by {where} and {u['decisions']} decisions. Deleting it would "
-                            f"break their history - retire it instead, so it can no longer be chosen.")
-    if m:
-        db.delete(m)
+        raise PlaybookError(f"{code} is referenced by strategies or decisions. Retire it instead.")
+    db.delete(m)
     db.delete(s)
-    audit(db, actor, "DELETE", "treatment", code, f"Deleted treatment {code} {s.name}")
+    audit(db, actor, "DELETE", "treatment", code, f"Deleted draft treatment {code} {s.name}")
     db.commit()
     refresh_cache(db)
     return {"deleted": code}

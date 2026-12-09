@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Lightbulb, MessageSquareText, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { api, type InsightRow } from "../../lib/api";
@@ -33,7 +33,7 @@ export default function Workbench() {
     setMsgs((m) => [...m, { from: "me", text: `Analyse: ${a.title}` }]);
     const r = await api.get<{ area: Area; ideas: Idea[] }>(`/workbench/areas/${a.id}`);
     setIdeas(r.ideas);
-    setMsgs((m) => [...m, { from: "ai", text: `${a.title}. ${a.metrics}. I found ${r.ideas.length} improvement idea${r.ideas.length === 1 ? "" : "s"} grounded in this data.`, ideas: r.ideas }]);
+    setMsgs((m) => [...m, { from: "ai", text: `${a.title}. ${a.metrics}. ${r.ideas.length} improvement idea${r.ideas.length === 1 ? "" : "s"} from this data.`, ideas: r.ideas }]);
   };
   const ask = async () => {
     const t = text.trim();
@@ -48,14 +48,14 @@ export default function Workbench() {
 
   return (
     <>
-      <PageHeader title="Strategy workbench" subtitle="Find what is underperforming, draft improvements, send them to the strategy owner" />
+      <PageHeader title="Strategy workbench" />
       <Page>
         <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_280px]">
           <div className="space-y-3">
-            <p className="label">Problem areas · detected from the decision log</p>
+            <p className="label">Problem areas from the decision log</p>
             {data.areas.map((a) => (
-              <button key={a.id} onClick={() => pick(a)} className={clsx("w-full rounded-lg border bg-surface p-3 text-left shadow-card transition",
-                active === a.id ? "border-primary-500 ring-2 ring-primary-500/15" : "border-line hover:border-line-strong")}>
+              <button key={a.id} onClick={() => pick(a)} className={clsx("w-full rounded-lg border bg-surface p-3 text-left transition",
+                active === a.id ? "border-primary-500" : "border-line hover:border-line-strong")}>
                 <StatusChip status={a.severity} />
                 <p className="mt-1.5 text-[13px] font-semibold">{a.title}</p>
                 <p className="mt-0.5 text-2xs leading-4 text-fg-3">{a.metrics}</p>
@@ -79,33 +79,26 @@ export default function Workbench() {
 
           <Card flush className="flex min-h-[560px] flex-col">
             <div className="flex-1 space-y-3 overflow-y-auto p-4">
-              <div className="flex gap-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-fg-2 ring-1 ring-line"><MessageSquareText className="h-3.5 w-3.5" /></span>
-                <div className="max-w-xl rounded-xl rounded-tl-sm bg-surface-sunken px-3.5 py-2.5 text-[13px] leading-5">
-                  Pick a problem area on the left, or ask about a strategy, for example “why is STR-031 escalating?”. Every figure in an answer comes from the decision log.
-                </div>
-              </div>
               {msgs.map((m, i) => (
                 <div key={i} className={clsx("flex gap-2.5", m.from === "me" && "justify-end")}>
-                  {m.from === "ai" && <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-fg-2 ring-1 ring-line"><MessageSquareText className="h-3.5 w-3.5" /></span>}
-                  <div className={clsx("max-w-xl whitespace-pre-line rounded-xl px-3.5 py-2.5 text-[13px] leading-5",
-                    m.from === "me" ? "rounded-tr-sm bg-primary-500 text-white" : "rounded-tl-sm bg-surface-sunken")}>{m.text}</div>
+                  <div className={clsx("max-w-xl whitespace-pre-line rounded-lg px-3.5 py-2.5 text-[13px] leading-5",
+                    m.from === "me" ? "bg-primary-50 text-fg" : "border border-line")}>{m.text}</div>
                 </div>
               ))}
               <div ref={endRef} />
             </div>
             <form className="flex gap-2 border-t border-line p-3" onSubmit={(e) => { e.preventDefault(); ask(); }}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Describe what could be improved, or ask about any strategy's performance…"
+              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about a strategy's performance"
                 className="h-9 flex-1 rounded-lg border border-line-strong px-3 text-[13px] focus:border-primary-500 focus:outline-none" />
               <Button type="submit" variant="primary" loading={busy === "ask"} icon={<Send className="h-3.5 w-3.5" />}>Send</Button>
             </form>
           </Card>
 
           <div className="space-y-3 lg:col-start-2 xl:col-start-auto">
-            <p className="label">Suggested improvements · review, then send to the owner</p>
+            <p className="label">Suggested improvements</p>
             {ideas.map((i) => (
-              <div key={i.title} className="rounded-lg border border-line bg-surface p-3 shadow-card">
-                <div className="flex items-center gap-1.5"><Lightbulb className="h-3.5 w-3.5 text-fg-3" /><StatusChip status={i.priority} />
+              <div key={i.title} className="rounded-lg border border-line bg-surface p-3">
+                <div className="flex items-center gap-1.5"><StatusChip status={i.priority} />
                   {i.campaign_id && <Chip tone="primary">{i.campaign_id}</Chip>}</div>
                 <p className="mt-1.5 text-[13px] font-semibold leading-5">{i.title}</p>
                 <p className="mt-1 text-xs leading-5 text-fg-2">{i.body}</p>
@@ -122,7 +115,7 @@ export default function Workbench() {
             ))}
             {!ideas.length && (
               <div className="rounded-lg border border-dashed border-line-strong p-6 text-center text-xs text-fg-3">
-                <Lightbulb className="mx-auto mb-2 h-5 w-5" />Select a problem area or send a message to generate ideas.
+                Select a problem area or ask a question to see ideas.
               </div>
             )}
             <Banner tone="neutral">Ideas never change a running strategy. Applied ideas become a new draft version that goes through approval.</Banner>

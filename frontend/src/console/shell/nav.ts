@@ -1,6 +1,5 @@
 /** Navigation: each role's sidebar sections, home page and workspace label. */
 import {
-  Activity,
   Bell,
   Briefcase,
   BookOpen,
@@ -8,11 +7,8 @@ import {
   ClipboardCheck,
   Columns3,
   FileText,
-  FlaskConical,
   Gauge,
   Landmark,
-  GitCompare,
-  HeartPulse,
   Layers,
   LayoutDashboard,
   Library,
@@ -21,24 +17,20 @@ import {
   Lock,
   MessageSquare,
   Plug,
-  CirclePlay,
-  Route as RouteIcon,
   ScrollText,
-  Send,
   Scale,
   ShieldCheck,
   SlidersHorizontal,
   UserCog,
   Users,
   Waypoints,
-  Workflow,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { type Role } from "../lib/api";
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; perm?: string; badge?: (b: Badges) => number }
-export type Badges = { live_campaigns: number; open_violations: number; pending_review: number; awaiting_approval: number; new_insights: number; pending_placements: number };
+export type Badges = { live_campaigns: number; open_violations: number; pending_review: number; awaiting_approval: number; new_insights: number; pending_placements: number; treatments_in_review: number };
 
 export const NAV: Record<Role, { section?: string; items: NavItem[] }[]> = {
   strategist: [
@@ -47,14 +39,12 @@ export const NAV: Record<Role, { section?: string; items: NavItem[] }[]> = {
     ] },
     { section: "Accounts", items: [
       { to: "/customers", label: "Customers", icon: Users, perm: "view_customer_list" },
-      { to: "/journeys", label: "Journeys", icon: RouteIcon, perm: "view_customer_list" },
       { to: "/cohorts", label: "Cohorts and handoffs", icon: Layers },
     ] },
     { section: "Strategy workspace", items: [
-      { to: "/workspace", label: "Strategy workspace", icon: Columns3 },
-      { to: "/journey", label: "Collections journey", icon: Workflow, perm: "view_customer_list" },
       { to: "/builder", label: "Strategy builder", icon: Wrench, perm: "create_strategy" },
-      { to: "/strategies", label: "My strategies", icon: BookOpen },
+      { to: "/strategies", label: "Strategies", icon: BookOpen },
+      { to: "/workspace", label: "Strategy workspace", icon: Columns3 },
       { to: "/treatments", label: "Treatment playbook", icon: Library },
     ] },
     { section: "Analysis", items: [
@@ -63,28 +53,22 @@ export const NAV: Record<Role, { section?: string; items: NavItem[] }[]> = {
       { to: "/decisions", label: "Decisions", icon: MessageSquare, perm: "view_ai_decisions" },
     ] },
     { section: "Execution", items: [
-      { to: "/campaigns", label: "Live campaigns", icon: FlaskConical, badge: (b) => b.live_campaigns },
-      { to: "/live-run", label: "Live run", icon: CirclePlay, perm: "view_ai_decisions" },
       { to: "/review", label: "Review queue", icon: ClipboardCheck, perm: "override_decisions", badge: (b) => b.pending_review },
       { to: "/agencies", label: "Collection agencies", icon: Briefcase },
-      { to: "/nudges", label: "Nudges", icon: Send, perm: "view_ai_decisions" },
-      { to: "/activity", label: "Activity", icon: Activity, perm: "view_ai_decisions" },
     ] },
   ],
   leader: [
     { section: "Overview", items: [
       { to: "/overview", label: "Dashboard", icon: LayoutDashboard },
-      { to: "/portfolio", label: "Portfolio health", icon: HeartPulse },
     ] },
     { section: "Accounts", items: [
       { to: "/customers", label: "Customers", icon: Users, perm: "view_customer_list" },
+      { to: "/cohorts", label: "Cohorts and handoffs", icon: Layers },
       { to: "/decisions", label: "Decisions", icon: MessageSquare, perm: "view_ai_decisions" },
     ] },
     { section: "Strategy workspace", items: [
       { to: "/workspace", label: "Strategy workspace", icon: Columns3 },
-      { to: "/journey", label: "Collections journey", icon: Workflow, perm: "view_customer_list" },
-      { to: "/approvals", label: "Approvals", icon: ListChecks, perm: "approve_strategy", badge: (b) => b.awaiting_approval },
-      { to: "/compare", label: "Strategy compare", icon: GitCompare, perm: "compare_strategies" },
+      { to: "/approvals", label: "Approvals", icon: ListChecks, perm: "approve_strategy", badge: (b) => b.awaiting_approval + (b.treatments_in_review ?? 0) },
       { to: "/treatments", label: "Treatment playbook", icon: Library },
       { to: "/workbench", label: "Strategy workbench", icon: Lightbulb, perm: "use_ai_workbench" },
     ] },
@@ -121,5 +105,4 @@ export const NAV: Record<Role, { section?: string; items: NavItem[] }[]> = {
 };
 
 export const HOME: Record<Role, string> = { strategist: "/overview", leader: "/overview", admin: "/admin" };
-export const WORKSPACE: Record<Role, string> = { strategist: "Strategy analyst workspace", leader: "Executive workspace", admin: "Platform administration" };
 

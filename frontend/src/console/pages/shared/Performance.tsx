@@ -6,7 +6,7 @@ import { useState } from "react";
 import { money, num, pct, pp } from "../../lib/format";
 import { useApi } from "../../lib/session";
 import { ExperimentBars } from "../../ui/charts";
-import { Card, Chip, ErrorState, MetricInfo, Pills, Spinner, Table, Td, Th, Tr } from "../../ui/ui";
+import { Card, Empty, ErrorState, MetricInfo, Pills, Spinner, Table, Td, Th, Tr } from "../../ui/ui";
 
 interface Group {
   accounts: number; paying: number; cured: number; payment_rate: number | null; cure_rate: number | null;
@@ -47,16 +47,7 @@ export function PerformancePanel({ campaignId }: { campaignId?: string }) {
   ];
   return (
     <div className="space-y-4">
-      <Card title="Control vs Experiment" flush
-        subtitle="All decisions to date. Control: customers randomly kept on business as usual. Experiment: customers the strategy treated.">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-line px-4 py-2.5 text-[13px]">
-          <span className="inline-flex items-center gap-1">Lift in payment rate <MetricInfo metric="lift" /> <span className="num font-semibold">{lift.value !== null ? pp(lift.value) : "—"}</span></span>
-          {lift.value !== null && (lift.significant
-            ? <span className="text-xs text-fg-2">Proven: the 95% range {range(lift.ci)} is above zero</span>
-            : <Chip tone="neutral">Not proven yet</Chip>)}
-          {data.comparison.incremental_recoveries !== null &&
-            <span className="text-xs text-fg-2">≈ <span className="num font-medium text-fg">{data.comparison.incremental_recoveries.toFixed(0)}</span> extra paying accounts</span>}
-        </div>
+      <Card title="Control vs experiment" flush>
         <Table>
           <thead><tr><Th>Measure</Th><Th align="right">Control</Th><Th align="right">Experiment</Th><Th align="right">Difference</Th></tr></thead>
           <tbody>
@@ -67,7 +58,7 @@ export function PerformancePanel({ campaignId }: { campaignId?: string }) {
         </Table>
       </Card>
 
-      <Card title="Recoveries over time" subtitle="Payments received in each period, by when they arrived"
+      <Card title="Recoveries over time"
         actions={<Pills value={period} onChange={(v) => setPeriod(v)} options={[{ id: "week", label: "Weekly" }, { id: "month", label: "Monthly" }]} />}>
         <div className="grid gap-6 xl:grid-cols-2">
           <div>
@@ -79,10 +70,9 @@ export function PerformancePanel({ campaignId }: { campaignId?: string }) {
             <ExperimentBars data={data.timeline} experimentKey="experiment_value" controlKey="control_value" format={(v) => money(v ?? 0, true)} />
           </div>
         </div>
-        <p className="mt-2 text-2xs leading-4 text-fg-3">The control group is about a fifth of the size of the experiment, so compare rates in the table above, not bar heights.</p>
       </Card>
 
-      <Card title="Treatment effectiveness" flush subtitle="What each treatment's accounts did, what it cost, and its lift over the control groups of the strategies that used it">
+      <Card title="Treatment effectiveness" flush>
         <Table>
           <thead><tr><Th>Treatment</Th><Th align="right">Accounts</Th><Th align="right"><span className="inline-flex items-center gap-1">Payment rate <MetricInfo metric="payment_rate" /></span></Th><Th align="right"><span className="inline-flex items-center gap-1">Cure rate <MetricInfo metric="cure_rate" /></span></Th><Th align="right"><span className="inline-flex items-center gap-1">Recovered <MetricInfo metric="recovered" /></span></Th><Th align="right"><span className="inline-flex items-center gap-1">Cost per recovery <MetricInfo metric="cost_per_recovery" /></span></Th><Th align="right"><span className="inline-flex items-center gap-1">Lift vs control <MetricInfo metric="lift" /></span></Th></tr></thead>
           <tbody>
@@ -95,15 +85,12 @@ export function PerformancePanel({ campaignId }: { campaignId?: string }) {
                 <Td align="right">{money(t.recovered)}</Td>
                 <Td align="right">{t.cost_per_recovery !== null ? money(t.cost_per_recovery) : "—"}</Td>
                 <Td align="right"><span className="num block">{t.lift.value !== null ? pp(t.lift.value) : "—"}</span>
-                  <span className="block text-2xs text-fg-3">{t.lift.value === null ? "" : t.lift.significant ? "proven" : "not proven yet"}</span></Td>
+                  <span className="block text-2xs text-fg-3">{t.lift.value === null ? "" : t.lift.significant ? "Proven" : "Not proven yet"}</span></Td>
               </Tr>
             ))}
-            {!data.treatments.length && <tr><td colSpan={7} className="px-4 py-6 text-center text-sm text-fg-3">No treated accounts with results yet.</td></tr>}
+            {!data.treatments.length && <Empty cols={7}>No treated accounts with results yet.</Empty>}
           </tbody>
         </Table>
-        <div className="px-4 pb-3">
-          <p className="mt-2 text-2xs leading-4 text-fg-3">Each treatment reaches the customers it suits best, so its lift is a guide, not a controlled comparison between treatments.</p>
-        </div>
       </Card>
     </div>
   );

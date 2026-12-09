@@ -1,16 +1,17 @@
 /** Strategy workspace: collections and recovery, by card business.
  *  Collections works delinquent accounts before charge-off; Recovery works charged-off accounts. */
 import clsx from "clsx";
-import { ArrowRight, BarChart3, CircleDollarSign, Coins, Database, Info, PieChart, Plus, Users } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 
-import { Badge } from "@/components/ui/badge";
 
 import { api, type Treatment } from "../../lib/api";
 import { dateOnly, money, num, pct } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
-import { Button, Card, Chip, Empty, ErrorState, Page, PageHeader, Pager, Select, Spinner, Table, Tabs, Td, Th, Tr, useAction } from "../../ui/ui";
+import {
+  Button, Card, Chip, Empty, ErrorState, ExpandTr, Page, PageHeader, Pager, Select, Spinner, StatusChip, Table, Tabs, Td, Th, Tr, useAction, type Tone,
+} from "../../ui/ui";
 
 type Tab = "collections" | "recovery";
 interface Meta { businesses: string[]; recovery_treatments: RTreatment[]; charge_off_days: number }
@@ -35,9 +36,7 @@ interface CollectionsView {
     days_past_due: number; balance: number; past_due: number; credit_limit: number; status: string }[] } | null;
 }
 
-const TAG_VARIANT: Record<string, "secondary" | "outline" | "warning"> = {
-  Recommended: "secondary", Targeted: "outline", "Special Handling": "warning",
-};
+const TAG_TONE: Record<string, Tone> = { "Special Handling": "warn" };
 
 function deltaText(d: number | null) {
   if (d === null || d === undefined) return null;
@@ -45,21 +44,23 @@ function deltaText(d: number | null) {
 }
 
 /** A headline figure with its change on the month before. */
-function Tile({ label, value, delta, icon, sub }: { label: string; value: string; delta?: number | null; icon: ReactNode; sub?: string }) {
+function Tile({ label, value, delta, sub }: { label: string; value: string; delta?: number | null; sub?: string }) {
   const d = deltaText(delta ?? null);
   return (
-    <div className="flex items-start justify-between gap-3 rounded-lg border border-line bg-surface p-5 shadow-card">
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-fg-2">{label}</p>
-        <p className="num mt-2 text-[26px] font-semibold leading-8 tracking-tight text-fg">{value}</p>
-        <p className="mt-1.5 text-xs text-fg-3">
-          {d ? <><span className="num font-medium text-fg-2">{d}</span> vs. prior month</> : sub}
-        </p>
-      </div>
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-500">{icon}</span>
+    <div className="min-w-0 px-4 py-3">
+      <p className="text-xs font-medium text-fg-2">{label}</p>
+      <p className="num mt-0.5 text-lg font-semibold leading-7 text-fg">{value}</p>
+      <p className="text-xs text-fg-3">
+        {d ? <><span className="num font-medium text-fg-2">{d}</span> vs prior month</> : sub}
+      </p>
     </div>
   );
 }
+
+/** A row of headline figures in one bordered strip. */
+const Tiles = ({ children }: { children: ReactNode }) => (
+  <div className="grid divide-y divide-line rounded-lg border border-line bg-surface sm:grid-cols-2 sm:divide-y-0 xl:grid-cols-4 xl:divide-x">{children}</div>
+);
 
 /** Colour only where someone has to act. */
 function RecoveryStatus({ s }: { s: string }) {
@@ -67,20 +68,20 @@ function RecoveryStatus({ s }: { s: string }) {
   return <span className="whitespace-nowrap text-xs text-fg-2">{s}</span>;
 }
 
-function OptionCard({ checked, onSelect, title, tag, children, disabled }: {
-  checked: boolean; onSelect: () => void; title: string; tag?: string; children: ReactNode; disabled?: boolean;
+function OptionCard({ checked, onSelect, title, tag, badge, children, disabled }: {
+  checked: boolean; onSelect: () => void; title: string; tag?: string; badge?: ReactNode; children: ReactNode; disabled?: boolean;
 }) {
   return (
     <button type="button" onClick={onSelect} disabled={disabled} aria-pressed={checked}
-      className={clsx("flex w-full items-start gap-3 rounded-lg border p-3.5 text-left transition disabled:cursor-not-allowed disabled:opacity-60",
-        checked ? "border-primary-500 bg-primary-50/60 ring-1 ring-primary-500" : "border-line hover:border-line-strong hover:bg-surface-hover")}>
+      className={clsx("flex w-full items-start gap-3 rounded-md border px-3 py-2.5 text-left transition disabled:cursor-not-allowed disabled:opacity-60",
+        checked ? "border-primary-500 bg-primary-50/40" : "border-line hover:border-line-strong hover:bg-surface-hover")}>
       <span className={clsx("mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
         checked ? "border-primary-500" : "border-line-strong")}>
         {checked && <span className="h-2 w-2 rounded-full bg-primary-500" />}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2"><span className="text-[13px] font-semibold text-fg">{title}</span>
-          {tag && <Badge variant={TAG_VARIANT[tag] ?? "outline"}>{tag}</Badge>}</span>
+          {tag && <Chip tone={TAG_TONE[tag] ?? "neutral"}>{tag}</Chip>}{badge}</span>
         <span className="mt-0.5 block text-xs leading-5 text-fg-2">{children}</span>
       </span>
     </button>
@@ -122,45 +123,52 @@ function RecoveryTab({ product }: { product: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Recovery accounts" value={num(s.charged_off_accounts.value)} delta={s.charged_off_accounts.delta} icon={<Users className="h-5 w-5" />} />
-        <Tile label="Charge-off balance" value={money(s.charge_off_balance.value)} delta={s.charge_off_balance.delta} icon={<Database className="h-5 w-5" />} />
-        <Tile label="Amount recovered" value={money(s.amount_recovered.value)} delta={s.amount_recovered.delta} icon={<BarChart3 className="h-5 w-5" />} />
+      <Tiles>
+        <Tile label="Recovery accounts" value={num(s.charged_off_accounts.value)} delta={s.charged_off_accounts.delta} />
+        <Tile label="Charge-off balance" value={money(s.charge_off_balance.value)} delta={s.charge_off_balance.delta} />
+        <Tile label="Amount recovered" value={money(s.amount_recovered.value)} delta={s.amount_recovered.delta} />
         <Tile label="Current recovery balance" value={money(s.remaining_balance.value)} delta={s.remaining_balance.delta}
-          sub={s.recovery_rate !== null ? `${pct(s.recovery_rate)} of the charge-off balance recovered` : undefined} icon={<PieChart className="h-5 w-5" />} />
-      </div>
+          sub={s.recovery_rate !== null ? `${pct(s.recovery_rate)} of the charge-off balance recovered` : undefined} />
+      </Tiles>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
-        <Card title="Recovery account population" flush
+        <Card title="Accounts" flush
           actions={pop && <div className="flex items-center gap-4 text-xs text-fg-2">
-            <span>Showing {num(rows?.length ?? 0)} of {num(pop.total)} accounts</span>
+            <span>{num(rows?.length ?? 0)} of {num(pop.total)}</span>
             <button type="button" onClick={() => setAll((a) => !a)} className="inline-flex items-center gap-1 font-medium text-primary-500 hover:underline">
               {all ? "Show fewer" : "View all"} <ArrowRight className="h-3 w-3" /></button></div>}>
           {!pop ? <p className="px-4 py-6 text-sm text-fg-2">Account lists are available to strategy analysts and leaders.</p> : (
             <>
               <Table maxHeight={all ? "560px" : undefined}>
-                <thead><tr><Th w="36px"> </Th><Th>Account ID</Th><Th>Card business</Th><Th align="right">Charge-off balance</Th>
+                <thead><tr><Th w="60px"> </Th><Th>Account ID</Th><Th>Card business</Th><Th align="right">Charge-off balance</Th>
                   <Th align="right">Amount recovered</Th><Th align="right">Current recovery balance</Th>
                   <Th>Recovery status</Th></tr></thead>
                 <tbody>
                   {(rows ?? []).map((r) => {
                     const on = selected.includes(r.recovery_id);
                     return (
-                      <Tr key={r.recovery_id} className={on ? "bg-primary-50/50" : ""}>
-                        <Td><input type="checkbox" aria-label={`Select ${r.account_number}`} disabled={!r.eligible} checked={on}
-                          onChange={() => setSelected((x) => (on ? x.filter((i) => i !== r.recovery_id) : [...x, r.recovery_id]))}
-                          className="h-4 w-4 accent-[hsl(var(--primary))] disabled:opacity-40" /></Td>
-                        <Td className="whitespace-nowrap"><span className="font-mono text-xs">{r.account_number}</span>
-                          <span className="block text-2xs text-fg-3">{r.name}</span>
-                          <span className="block text-2xs text-fg-3">Charged off {dateOnly(r.charge_off_date)}</span></Td>
-                        <Td className="min-w-[96px] text-xs text-fg-2">{r.product}</Td>
-                        <Td align="right">{money(r.charge_off_balance)}</Td>
-                        <Td align="right" className="whitespace-nowrap">{money(r.recovered)}
-                          <span className="block text-2xs text-fg-3">{pct(r.recovery_rate, 0)} recovery rate</span></Td>
-                        <Td align="right" className="font-medium">{money(r.remaining)}</Td>
-                        <Td><RecoveryStatus s={r.status} />
-                          {r.assigned && <span className="block text-2xs text-fg-3">{r.assigned.name}{r.assigned_by ? ` · ${r.assigned_by}` : ""}</span>}</Td>
-                      </Tr>
+                      <ExpandTr key={r.recovery_id} cols={7} cells={[
+                        <span key="c154" onClick={(e) => e.stopPropagation()} className="inline-flex">
+                          <input type="checkbox" aria-label={`Select ${r.account_number}`} disabled={!r.eligible} checked={on}
+                            onChange={() => setSelected((x) => (on ? x.filter((i) => i !== r.recovery_id) : [...x, r.recovery_id]))}
+                            className="h-4 w-4 accent-[hsl(var(--primary))] disabled:opacity-40" />
+                        </span>,
+                        <span key="c159" className="whitespace-nowrap font-mono text-xs">{r.account_number}</span>,
+                        <span key="c160" className="whitespace-nowrap text-xs text-fg-2">{r.product}</span>,
+                        <span key="c161" className="num block text-right">{money(r.charge_off_balance)}</span>,
+                        <span key="c162" className="num block text-right">{money(r.recovered)}</span>,
+                        <span key="c163" className="num block text-right font-medium">{money(r.remaining)}</span>,
+                        <RecoveryStatus key="c164" s={r.status} />,
+                      ]} details={
+                        <dl className="grid gap-x-6 gap-y-1 pt-1 text-xs sm:grid-cols-[max-content_1fr]">
+                          <dt className="text-fg-3">Customer</dt><dd className="text-fg">{r.name}</dd>
+                          <dt className="text-fg-3">Charged off</dt><dd className="text-fg">{dateOnly(r.charge_off_date)}</dd>
+                          <dt className="text-fg-3">Recovery rate</dt><dd className="num text-fg">{pct(r.recovery_rate, 0)}</dd>
+                          <dt className="text-fg-3">Assigned treatment</dt>
+                          <dd className="text-fg">{r.assigned ? `${r.assigned.name}${r.assigned_by ? ` · ${r.assigned_by}` : ""}` : "None"}</dd>
+                          <dt className="text-fg-3">CARE recommends</dt>
+                          <dd className="text-fg">{r.recommended.name}{r.recommended.reason ? `: ${r.recommended.reason}` : ""}</dd>                        </dl>
+                      } />
                     );
                   })}
                   {!(rows ?? []).length && <Empty cols={7}>No recovery accounts for this card business.</Empty>}
@@ -173,8 +181,8 @@ function RecoveryTab({ product }: { product: string }) {
           )}
         </Card>
 
-        <Card title="Recovery strategy" subtitle="Select accounts, then assign a recovery treatment. Settlement offers wait for review before they go out.">
-          <div className="space-y-2.5">
+        <Card title="Recovery treatment" subtitle="Settlement offers wait for review before they go out.">
+          <div className="space-y-2">
             {view.data.treatments.map((t) => (
               <OptionCard key={t.code} checked={choice === t.code} onSelect={() => setChoice(t.code)} title={t.name} tag={t.tag}>
                 {t.description}
@@ -183,13 +191,13 @@ function RecoveryTab({ product }: { product: string }) {
           </div>
           <div className="mt-3 min-h-[36px] text-xs leading-5 text-fg-2">
             {one ? <>CARE recommends <span className="font-medium text-fg">{one.recommended.name}</span> for {one.account_number}: {one.recommended.reason}.</>
-              : picked.length ? <>{picked.length} accounts selected. The option chosen is what CARE recommends for most of them.</>
-              : <>Select accounts in active recovery or partial recovery. Accounts with a payment plan, a settlement or a treatment already assigned cannot be selected.</>}
+              : picked.length ? <>{picked.length} accounts selected. The preselected treatment is what CARE recommends for most of them.</>
+              : <>Only accounts in active or partial recovery can be selected. Accounts with a payment plan, settlement or assigned treatment cannot.</>}
           </div>
           <div className="mt-2 [&>button]:w-full [&>button]:justify-center">
             <Button variant="primary" disabled={!picked.length || !can("edit_strategy")} loading={busy === "assign"} onClick={assign}
               title={!can("edit_strategy") ? "Strategy analysts assign recovery treatments" : undefined}>
-              Assign treatment {picked.length > 0 && `to ${picked.length}`} <ArrowRight className="h-4 w-4" />
+              Assign treatment {picked.length > 0 && `to ${picked.length}`}
             </Button>
           </div>
         </Card>
@@ -202,7 +210,6 @@ function CollectionsTab({ product }: { product: string }) {
   const qs = product ? `product=${encodeURIComponent(product)}` : "";
   const view = useApi<CollectionsView>(`/workspace/collections?${qs}`, [product]);
   const treatments = useApi<Treatment[]>("/treatments").data;
-  const { can } = useSession();
   const [choice, setChoice] = useState<string | null>(null);
   if (view.error) return <ErrorState message={view.error} onRetry={view.reload} />;
   if (!view.data) return <Spinner label="Loading collections" />;
@@ -213,17 +220,17 @@ function CollectionsTab({ product }: { product: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Tile label="Delinquent accounts" value={num(k.delinquent_accounts)} sub={`${num(k.in_strategies)} in a strategy`} icon={<Users className="h-5 w-5" />} />
-        <Tile label="Total balance" value={money(k.balance)} sub="before charge-off" icon={<Database className="h-5 w-5" />} />
-        <Tile label="Delinquent amount" value={money(k.past_due)} sub="past due, to collect" icon={<CircleDollarSign className="h-5 w-5" />} />
-        <Tile label="Collected, last 30 days" value={money(k.collected_30d.value)} sub="payments on accounts in a strategy" icon={<Coins className="h-5 w-5" />} />
-      </div>
+      <Tiles>
+        <Tile label="Delinquent accounts" value={num(k.delinquent_accounts)} sub={`${num(k.in_strategies)} in a strategy`} />
+        <Tile label="Total balance" value={money(k.balance)} sub="Before charge-off" />
+        <Tile label="Delinquent amount" value={money(k.past_due)} sub="Past due, to collect" />
+        <Tile label="Collected, last 30 days" value={money(k.collected_30d.value)} sub="Payments on accounts in a strategy" />
+      </Tiles>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)]">
-        <Card title="Collections account population" flush
+        <Card title="Accounts" flush
           actions={pop && <div className="flex items-center gap-4 text-xs text-fg-2">
-            <span>Showing {num(pop.rows.length)} of {num(pop.total)} accounts</span>
+            <span>{num(pop.rows.length)} of {num(pop.total)}</span>
             <Link to="/customers" className="inline-flex items-center gap-1 font-medium text-primary-500 hover:underline">View all <ArrowRight className="h-3 w-3" /></Link></div>}>
           {!pop ? <p className="px-4 py-6 text-sm text-fg-2">Account lists are available to strategy analysts and leaders.</p> : (
             <Table>
@@ -248,20 +255,17 @@ function CollectionsTab({ product }: { product: string }) {
           )}
         </Card>
 
-        <Card title="Collection strategy" subtitle="The live strategies that decide treatments for delinquent accounts. CARE chooses the treatment for each customer.">
-          <div className="space-y-2.5">
+        <Card title="Collection strategies">
+          <div className="space-y-2">
             {view.data.strategies.map((s) => (
               <OptionCard key={s.campaign_id} checked={picked?.campaign_id === s.campaign_id} onSelect={() => setChoice(s.campaign_id)}
-                title={s.name} tag={s.status === "Paused" ? "Paused" : undefined}>
+                title={s.name} badge={s.status === "Paused" ? <StatusChip status={s.status} /> : undefined}>
                 {s.treatments.map(name).join(" · ")}
                 <span className="mt-0.5 block text-fg-3">Payment rate {pct(s.payment_rate)} · target {pct(s.target, 0)}{s.lift !== null ? ` · ${s.lift >= 0 ? "+" : ""}${(s.lift * 100).toFixed(1)} points over no contact` : ""}</span>
               </OptionCard>
             ))}
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-2 [&_button]:w-full [&_button]:justify-center">
-            {picked && <Link to={`/strategies/${picked.campaign_id}`}><Button>Open strategy</Button></Link>}
-            {can("create_strategy") && <Link to="/builder"><Button variant="primary" icon={<Plus className="h-4 w-4" />}>New strategy</Button></Link>}
-          </div>
+          {picked && <div className="mt-4"><Link to={`/strategies/${picked.campaign_id}`}><Button>Open strategy</Button></Link></div>}
         </Card>
       </div>
     </div>
@@ -269,39 +273,31 @@ function CollectionsTab({ product }: { product: string }) {
 }
 
 export default function StrategyWorkspace() {
-  const { me } = useSession();
   const meta = useApi<Meta>("/workspace");
+  const { can } = useSession();
   const [product, setProduct] = useState("");
   const [tab, setTab] = useState<Tab>("recovery");
   if (meta.error) return <ErrorState message={meta.error} onRetry={meta.reload} />;
   if (!meta.data) return <Spinner label="Loading workspace" />;
   return (
     <>
-      <PageHeader title={<span className="flex items-center gap-3">Strategy workspace<Badge variant="secondary">{me?.user.role_label}</Badge></span>}
-        subtitle="Manage collections and recovery treatments by card business." />
+      <PageHeader title="Strategy workspace"
+        actions={can("create_strategy") && <Link to="/builder"><Button variant="primary" icon={<Plus className="h-4 w-4" />}>Strategy builder</Button></Link>} />
       <Page>
-        <div>
-          <p className="mb-1.5 text-[13px] font-medium text-fg">Card business</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Select className="w-60" value={product} onChange={setProduct}
-              options={[{ value: "", label: "All card businesses" }, ...meta.data.businesses.map((b) => ({ value: b, label: b }))]} />
-            {meta.data.businesses.map((b) => (
-              <button key={b} type="button" onClick={() => setProduct(product === b ? "" : b)} aria-pressed={product === b}
-                className={clsx("h-9 rounded-md border px-3.5 text-[13px] transition",
-                  product === b ? "border-primary-500 bg-primary-50 font-medium text-primary-600" : "border-line-strong bg-surface text-fg-2 hover:bg-surface-hover")}>
-                {b}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-fg-2">Card business</span>
+          <Select className="w-60" value={product} onChange={setProduct}
+            options={[{ value: "", label: "All card businesses" }, ...meta.data.businesses.map((b) => ({ value: b, label: b }))]} />
+          {meta.data.businesses.map((b) => (
+            <button key={b} type="button" onClick={() => setProduct(product === b ? "" : b)} aria-pressed={product === b}
+              className={clsx("h-8 rounded-md border px-3 text-[13px] transition",
+                product === b ? "border-primary-500 font-medium text-primary-600" : "border-line-strong bg-surface text-fg-2 hover:bg-surface-hover")}>
+              {b}
+            </button>
+          ))}
         </div>
         <Tabs<Tab> active={tab} onChange={setTab} tabs={[{ id: "collections", label: "Collections" }, { id: "recovery", label: "Recovery" }]} />
         {tab === "recovery" ? <RecoveryTab product={product} /> : <CollectionsTab product={product} />}
-        <div className="flex items-start gap-2.5 rounded-lg bg-primary-50/70 px-4 py-3 text-[13px] text-fg-2">
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary-500" />
-          <p><span className="font-medium text-fg">Collections:</span> pre-charge-off reminders, calls and payment plans, under {meta.data.charge_off_days} days past due.
-            <span className="mx-2 text-line-strong">|</span>
-            <span className="font-medium text-fg">Recovery:</span> post-charge-off settlements, one-time payments and outcomes. CARE places each account from its status.</p>
-        </div>
       </Page>
     </>
   );

@@ -16,13 +16,10 @@ import UserManagement from "./pages/admin/UserManagement";
 import Approvals from "./pages/leader/Approvals";
 import Compliance from "./pages/leader/Compliance";
 import Governance from "./pages/leader/Governance";
-import PortfolioHealth from "./pages/leader/PortfolioHealth";
 import Reports from "./pages/leader/Reports";
 import Scorecards from "./pages/leader/Scorecards";
-import StrategyCompare from "./pages/leader/StrategyCompare";
 import TeamPerformance from "./pages/leader/TeamPerformance";
 import Workbench from "./pages/leader/Workbench";
-import Activity_ from "./pages/shared/Activity";
 import Agencies from "./pages/shared/Agencies";
 import Cohorts from "./pages/shared/Cohorts";
 import Customers from "./pages/shared/Customers";
@@ -32,13 +29,11 @@ import Dashboard from "./pages/shared/Dashboard";
 import Journey from "./pages/shared/Journey";
 import Journeys from "./pages/shared/Journeys";
 import NudgeDetail from "./pages/shared/NudgeDetail";
-import Nudges from "./pages/shared/Nudges";
 import StrategyAnalytics from "./pages/shared/StrategyAnalytics";
 import StrategyDetail from "./pages/shared/StrategyDetail";
 import JourneyPage from "./pages/shared/CollectionsJourney";
 import StrategyWorkspace from "./pages/shared/StrategyWorkspace";
 import TreatmentsPage from "./pages/shared/Treatments";
-import LiveCampaigns from "./pages/strategist/LiveCampaigns";
 import LiveRun from "./pages/shared/LiveRun";
 import MyStrategies from "./pages/strategist/MyStrategies";
 import ReviewQueue from "./pages/strategist/ReviewQueue";
@@ -78,21 +73,21 @@ export const ROUTES: { path: string; el: ReactNode; perm?: string | string[] }[]
   { path: "/strategies", el: <MyStrategies /> },
   { path: "/strategies/:id", el: <StrategyDetail />, perm: "view_kpi_dashboard" },
   { path: "/analytics", el: <StrategyAnalytics />, perm: "view_kpi_dashboard" },
-  { path: "/campaigns", el: <LiveCampaigns /> },
+  { path: "/campaigns", el: <Navigate to="/strategies?status=Live" replace /> },
   { path: "/live-run", el: <LiveRun />, perm: "view_ai_decisions" },
   { path: "/review", el: <ReviewQueue />, perm: "override_decisions" },
-  { path: "/activity", el: <Activity_ />, perm: "view_ai_decisions" },
+  { path: "/activity", el: <Navigate to="/decisions?tab=activity" replace /> },
   { path: "/customers", el: <Customers />, perm: "view_customer_list" },
   { path: "/journeys", el: <Journeys />, perm: "view_customer_list" },
   { path: "/journeys/:id", el: <Journey />, perm: "view_customer_list" },
-  { path: "/nudges", el: <Nudges />, perm: "view_ai_decisions" },
+  { path: "/nudges", el: <Navigate to="/decisions?tab=nudges" replace /> },
   { path: "/nudges/:id", el: <NudgeDetail />, perm: "view_ai_decisions" },
   { path: "/decisions", el: <Decisions />, perm: "view_ai_decisions" },
   { path: "/decisions/:id", el: <DecisionAudit />, perm: "view_ai_decisions" },
   { path: "/cohorts", el: <Cohorts /> },
   { path: "/treatments", el: <TreatmentsPage />, perm: "view_kpi_dashboard" },
-  { path: "/portfolio", el: <PortfolioHealth />, perm: "view_kpi_dashboard" },
-  { path: "/compare", el: <StrategyCompare />, perm: "compare_strategies" },
+  { path: "/portfolio", el: <Navigate to="/cohorts" replace /> },
+  { path: "/compare", el: <Navigate to="/analytics?tab=compare" replace /> },
   { path: "/approvals", el: <Approvals />, perm: "approve_strategy" },
   { path: "/compliance", el: <Compliance />, perm: "view_compliance" },
   { path: "/workbench", el: <Workbench />, perm: "use_ai_workbench" },

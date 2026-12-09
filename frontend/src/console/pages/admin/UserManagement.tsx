@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { api, type Role } from "../../lib/api";
-import { ago } from "../../lib/format";
+import { ago, sentence } from "../../lib/format";
 import { useApi, useSession } from "../../lib/session";
-import { Avatar, Banner, Button, Card, Drawer, ErrorState, Field, Kpi, Page, PageHeader, Select, Spinner, StatusChip, inputCls, useAction } from "../../ui/ui";
+import { Avatar, Banner, Button, Card, Drawer, ErrorState, Field, Page, PageHeader, Select, Spinner, Stat, StatusChip, inputCls, useAction } from "../../ui/ui";
 
 interface U { user_id: string; name: string; email: string; role: Role; role_label: string; status: string; last_login: string | null; created_at: string; strategies: number }
 interface Data { users: U[]; role_permissions: Record<string, string[]>; permissions: { key: string; label: string; description: string; category: string }[] }
-const ROLE_LABEL: Record<Role, string> = { strategist: "Strategy Analyst", leader: "Executive", admin: "Platform Admin" };
+const ROLE_LABEL: Record<Role, string> = { strategist: "Strategy analyst", leader: "Executive", admin: "Platform admin" };
 
 export default function UserManagement() {
   const { me, refresh } = useSession();
@@ -32,7 +32,7 @@ export default function UserManagement() {
 
   return (
     <>
-      <PageHeader title="User management" subtitle="Manage access, roles and status"
+      <PageHeader title="User management"
         actions={<Button variant="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setInvite(true)}>Invite user</Button>} />
       <Page>
         <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -47,7 +47,7 @@ export default function UserManagement() {
                     u.user_id === sel.user_id ? "border-primary-500 bg-primary-50/60" : "border-transparent hover:bg-surface-hover")}>
                     <Avatar name={u.name} />
                     <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{u.name}</span>
-                      <span className="flex items-center gap-1.5 text-2xs text-fg-3">{u.role_label} · <StatusChip status={u.status} /></span></span>
+                      <span className="flex items-center gap-1.5 text-2xs text-fg-3">{sentence(u.role_label)} · <StatusChip status={u.status} /></span></span>
                   </button>
                 </li>
               ))}
@@ -57,24 +57,24 @@ export default function UserManagement() {
           <div className="space-y-4">
             <Card>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3"><Avatar name={sel.name} /><div><p className="text-[16px] font-semibold">{sel.name}</p><p className="text-xs text-fg-3">{sel.email}</p></div></div>
+                <div className="flex items-center gap-3"><Avatar name={sel.name} /><div><p className="text-[15px] font-semibold">{sel.name}</p><p className="text-xs text-fg-3">{sel.email}</p></div></div>
                 <StatusChip status={sel.status} />
               </div>
-              <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                <Kpi label="Strategies owned" value={sel.strategies} />
-                <Kpi label="Last login" value={sel.last_login ? ago(sel.last_login) : "never"} />
-                <Kpi label="Status" value={sel.status} tone={sel.status === "Active" ? "good" : "warn"} />
+              <div className="mt-3 grid gap-4 border-t border-line pt-3 sm:grid-cols-3">
+                <Stat label="Role" value={sentence(sel.role_label)} />
+                <Stat label="Strategies owned" value={sel.strategies} />
+                <Stat label="Last login" value={sel.last_login ? ago(sel.last_login) : "Never"} />
               </div>
             </Card>
 
             <Card title="Role assignment" footer={<div className="flex justify-end gap-2">
               <Button variant="ghost" onClick={() => setRole(sel.role)}>Cancel</Button>
-              <Button variant="primary" disabled={role === sel.role} loading={busy === "p"} onClick={() => patch({ role }, `${sel.name} is now ${ROLE_LABEL[role]}.`)}>Save changes</Button>
+              <Button variant="primary" disabled={role === sel.role} loading={busy === "p"} onClick={() => patch({ role }, `${sel.name}'s role changed to ${ROLE_LABEL[role]}.`)}>Save changes</Button>
             </div>}>
               {sel.user_id === me?.user.user_id && <div className="mb-3"><Banner tone="info">You cannot change your own role.</Banner></div>}
               <div className="grid gap-2 sm:grid-cols-2">
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                  <label key={r} className={clsx("flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5",
+                  <label key={r} className={clsx("flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-2",
                     role === r ? "border-primary-500 bg-primary-50/60" : "border-line hover:bg-surface-hover")}>
                     <input type="radio" name="role" checked={role === r} disabled={sel.user_id === me?.user.user_id} onChange={() => setRole(r)} className="h-4 w-4 text-primary-500" />
                     <span className="text-[13px] font-medium">{ROLE_LABEL[r]}</span>
@@ -84,7 +84,7 @@ export default function UserManagement() {
               </div>
             </Card>
 
-            <Card title={`Permissions for ${ROLE_LABEL[role]}`} subtitle="Defined in Roles and permissions; shown here as a preview">
+            <Card title={`Permissions for ${ROLE_LABEL[role]}`}>
               <div className="grid gap-x-6 gap-y-1 md:grid-cols-2">
                 {data.permissions.map((p) => (
                   <div key={p.key} className="flex items-center justify-between gap-2 border-b border-line py-1.5 text-xs">
@@ -107,7 +107,7 @@ export default function UserManagement() {
           </div>
         </div>
       </Page>
-      <Drawer open={invite} onClose={() => setInvite(false)} title="Invite a user" subtitle="They join as Pending until activated" width="max-w-md"
+      <Drawer open={invite} onClose={() => setInvite(false)} title="Invite a user" width="max-w-md"
         footer={<><Button variant="ghost" onClick={() => setInvite(false)}>Cancel</Button>
           <Button variant="primary" disabled={!form.name || !form.email} loading={busy === "inv"}
             onClick={() => run("inv", () => api.post<{ user_id: string }>("/admin/users", form), `Invited ${form.name}.`)

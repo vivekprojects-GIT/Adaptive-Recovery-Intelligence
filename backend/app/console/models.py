@@ -122,13 +122,24 @@ class TreatmentMeta(Base):
     code: Mapped[str] = mapped_column(String(10), fk("treatments.code"), primary_key=True)
     kind: Mapped[str] = mapped_column(String(20))
     rules: Mapped[str] = mapped_column(Text, default="{}")
-    status: Mapped[str] = mapped_column(String(10), default="Active")   # Active | Retired
+    # Draft | In review | Active | Retired. A treatment reaches Active only when an
+    # Executive approves it; changes to an active treatment wait in pending_change.
+    status: Mapped[str] = mapped_column(String(10), default="Active")
     human_review: Mapped[bool] = mapped_column(Boolean, default=False)
     version: Mapped[int] = mapped_column(Integer, default=1)
     builtin: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by: Mapped[str] = mapped_column(String(20), default="system")
     updated_by: Mapped[str] = mapped_column(String(20), default="system")
     updated_at: Mapped[str] = mapped_column(IsoTimestamp())
+    # What is waiting for an Executive: "new" | "change" | "reactivate", or None.
+    review: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    pending_change: Mapped[str | None] = mapped_column(Text, nullable=True)   # JSON treatment payload
+    submitted_by: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    submitted_at: Mapped[str | None] = mapped_column(IsoTimestamp(), nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    reviewed_at: Mapped[str | None] = mapped_column(IsoTimestamp(), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    approved_by: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class Handoff(Base):

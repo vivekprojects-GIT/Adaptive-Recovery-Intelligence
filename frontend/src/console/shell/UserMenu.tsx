@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
+import { sentence } from "../lib/format";
 import { useSession } from "../lib/session";
 import { Avatar } from "../ui/ui";
 import { HOME } from "./nav";
@@ -21,7 +22,7 @@ export function UserMenu() {
         <Avatar name={me.user.name} />
         <span className="hidden text-left leading-tight md:block">
           <span className="block whitespace-nowrap text-[13px] font-medium text-fg">{me.user.name}</span>
-          <span className="block whitespace-nowrap text-2xs text-fg-3">{me.user.role_label}</span>
+          <span className="block whitespace-nowrap text-2xs text-fg-3">{sentence(me.user.role_label)}</span>
         </span>
         <ChevronDown className="h-3.5 w-3.5 text-fg-3" />
       </DropdownMenuTrigger>
@@ -39,7 +40,7 @@ export function UserMenu() {
               className={cn("gap-2.5 px-3", u.user_id === me.user.user_id && "bg-primary-50/70")}>
               <Avatar name={u.name} size="sm" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[13px]">{u.name}</span>
-                <span className="block text-2xs text-fg-3">{u.role_label}{u.status !== "Active" ? ` · ${u.status}` : ""}</span></span>
+                <span className="block text-2xs text-fg-3">{sentence(u.role_label)}{u.status !== "Active" ? ` · ${u.status}` : ""}</span></span>
             </DropdownMenuItem>
           ))}
         </div>

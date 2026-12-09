@@ -66,7 +66,7 @@ export function DecisionTree(p: Props) {
   });
 
   return (
-    <Card title="Decision tree" subtitle="How this recommendation was reached, branch by branch, from what was known at the time">
+    <Card title="Decision tree">
       <ul className="space-y-2">
         <Node title={`Account · ${s.product ?? "Consumer Credit Card"}`}
           detail={`Balance ${money(Number(s.balance))} · arrears ${money(Number(s.arrears ?? 0))} · ${s.days_past_due} days past due · ${s.client_risk_band} risk`}>
@@ -127,15 +127,11 @@ export function TodayAndHistory({ snapshot: s, ranking, treatment, earlier }: {
     </dl>
   );
   return (
-    <Card title="What the recommendation used" subtitle="The account as it stood at the time, and the behaviour behind it">
+    <Card title="Data used">
       <div className="grid gap-5 sm:grid-cols-2">
         <div><p className="label mb-1">Current situation</p><List rows={today} /></div>
         <div><p className="label mb-1">History</p><List rows={history} /></div>
       </div>
-      <p className="mt-3 border-t border-line pt-2 text-2xs leading-4 text-fg-3">
-        The current situation decides what is allowed (consent, contact limits, hardship, the review threshold). The history drives the
-        propensity scores and the customer-fit adjustment, and each treatment's record in this strategy comes from earlier results.
-      </p>
     </Card>
   );
 }
