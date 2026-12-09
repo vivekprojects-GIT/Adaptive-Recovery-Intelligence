@@ -24,8 +24,10 @@ def strategies(user: User = Depends(require("view_ai_decisions")), db: Session =
     return liverun.strategies(db)
 
 
+# Anyone who can see decisions can run one customer through a live, already approved
+# strategy: analysts and executives. Each run is audited under the person who ran it.
 @router.post("/live-run")
-def run(body: RunIn, user: User = Depends(require("launch_strategy")), db: Session = Depends(get_db)):
+def run(body: RunIn, user: User = Depends(require("view_ai_decisions")), db: Session = Depends(get_db)):
     camp = db.get(Campaign, body.strategy)
     if not camp:
         raise HTTPException(404, f"No strategy {body.strategy}.")

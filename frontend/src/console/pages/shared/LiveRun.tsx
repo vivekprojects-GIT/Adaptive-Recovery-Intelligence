@@ -117,7 +117,7 @@ export default function LiveRun() {
   if (loading && !options) return <>{header}<Page><Spinner /></Page></>;
   if (error || !options) return <>{header}<Page><ErrorState message={error ?? "Not available"} onRetry={reload} /></Page></>;
 
-  const runner = can("launch_strategy");
+  const runner = can("view_ai_decisions");
   return (
     <>
       {header}
@@ -134,15 +134,13 @@ export default function LiveRun() {
               <div className="mt-1"><Pills options={SCENARIOS} value={scenario} onChange={(v) => { setScenario(v); setTrace(null); }} /></div>
             </div>
             <Button variant="primary" loading={busy === "run"} disabled={!runner || !strategy} onClick={() => void start()}
-              icon={trace ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4" />}
-              title={runner ? undefined : "A Strategy Analyst starts a run"}>{trace ? "Run another customer" : "Start"}</Button>
+              icon={trace ? <RotateCcw className="h-4 w-4" /> : <Play className="h-4 w-4" />}>{trace ? "Run another customer" : "Start"}</Button>
           </div>
           {picked && (
             <p className="border-t border-line px-5 py-2.5 text-[13px] text-fg-2">
               <span className="num font-semibold text-fg">{num(picked.audience)}</span> customers in this strategy ·{" "}
               <span className="num font-semibold text-fg">{num(picked.waiting)}</span> waiting for a first contact · treatments:{" "}
               {picked.treatments.map((t) => t.name).join(", ")}
-              {!runner && <span className="text-fg-3"> · A Strategy Analyst starts a run.</span>}
             </p>
           )}
         </section>
